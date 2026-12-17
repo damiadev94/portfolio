@@ -1,0 +1,70 @@
+---
+import BotonWhatsapp from '../../components/BotonWhatsapp.astro';
+import Etiqueta from '../../components/Etiqueta.astro';
+---
+
+<section class="hero" aria-labelledby="titulo-hero">
+  <div class="texto-hero">
+    <Etiqueta
+      texto="Damian Larocca · Diseño y desarrollo web · Argentina"
+      data-entra
+      style="--retraso: 400ms"
+    />
+    <h1 id="titulo-hero" data-entra style="--retraso: 500ms">
+      Sitios web con <em>experiencia inmersiva</em>
+    </h1>
+    <p class="bajada" data-entra style="--retraso: 600ms">
+      Cada sitio que hago se arma pieza por pieza: la idea, las imágenes y el código.
+    </p>
+    <BotonWhatsapp data-entra style="--retraso: 700ms" />
+  </div>
+</section>
+
+<style>
+  /* Celular: el cubo va en la mitad de arriba, el texto abajo. */
+  .hero {
+    display: grid;
+    grid-template-columns: repeat(var(--columnas), 1fr);
+    column-gap: var(--separacion-columnas);
+    align-items: end;
+    min-height: 100svh;
+    padding: 96px var(--margen) 10svh;
+  }
+
+  .texto-hero {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    grid-column: 1 / -1;
+  }
+
+  h1 {
+    max-width: 14ch;
+    margin: 12px 0 16px;
+  }
+
+  .bajada {
+    max-width: 34em;
+    margin-bottom: 28px;
+  }
+
+  /* Computadora: texto en las columnas 1 a 6, las 7 a 12 quedan para el cubo. */
+  @media (min-width: 1024px) {
+    .hero {
+      align-items: center;
+      padding-block: 96px;
+    }
+
+    .texto-hero {
+      grid-column: 1 / 7;
+    }
+
+    h1 {
+      margin: 16px 0 24px;
+    }
+
+    .bajada {
+      margin-bottom: 36px;
+    }
+  }
+</style>

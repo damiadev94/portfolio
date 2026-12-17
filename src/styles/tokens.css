@@ -1,0 +1,41 @@
+/* Valores de docs/DESIGN-SPEC.md. Si no coinciden, avisar. */
+:root {
+  /* Color */
+  --fondo: #07090a;
+  --piso: #050607;
+  --texto: #e9eeed;
+  --texto-2: #8d9997;
+  --acento: #36dcc0;
+  --texto-sobre-acento: #04110e;
+  --metal: #d5dedd;
+
+  /* Tipografía */
+  --fuente-titular: 'Funnel Display Variable', sans-serif;
+  --fuente-texto: 'Funnel Sans Variable', sans-serif;
+  --fuente-destacada: 'Instrument Serif', serif;
+  --peso-titular: 500;
+  --tamano-titular: clamp(2.375rem, 6vw, 6rem);
+  --interlineado-titular: 0.98;
+  --espaciado-titular: -0.035em;
+  --tamano-texto: clamp(1.0625rem, 1rem + 0.3vw, 1.25rem);
+  --tamano-etiqueta: 0.8125rem;
+  --interlineado-texto: 1.55;
+
+  /* Grilla y espacio: 4 columnas en celular, 12 en computadora */
+  --columnas: 4;
+  --margen: clamp(16px, 4vw, 48px);
+  --separacion-columnas: 16px;
+
+  /* Movimiento */
+  --curva: cubic-bezier(0.16, 1, 0.3, 1);
+  --duracion-micro: 200ms;
+  --duracion-entrada: 800ms;
+  --desplazamiento-entrada: 24px;
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --columnas: 12;
+    --separacion-columnas: 24px;
+  }
+}

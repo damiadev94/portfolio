@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prototipo Molde</title>
+<meta name="claude:search" content="Prototipo de hero 3D para un portfolio web: un campo de miles de pines metálicos que forman un nombre en relieve y se hunden al pasar el cursor. Al hacer scroll los pines cambian de forma. Estética oscura con luz rasante y acento verde azulado, similar a un juguete de pines.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter+Tight:wght@400;500;600&family=Instrument+Serif:ital@1&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#07090a;--ink:#e9eeed;--ink2:#8d9997;--ac:#36dcc0}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Inter Tight",system-ui,sans-serif;overflow-x:clip}
+canvas#gl{position:fixed;inset:0;width:100vw;height:100vh;display:block}
+nav{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:22px clamp(16px,4vw,48px);z-index:3;font-size:14px}
+nav b{font-weight:600;letter-spacing:-.01em}
+nav a{color:var(--ink);text-decoration:none;margin-left:22px;opacity:.8}
+nav a:hover{opacity:1}
+section{position:relative;z-index:2;min-height:100vh;padding:0 clamp(16px,4vw,48px);display:flex;flex-direction:column;justify-content:flex-end;padding-bottom:9vh;pointer-events:none}
+section *{pointer-events:auto}
+h1{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+h2{font-weight:600;font-size:clamp(30px,4.4vw,60px);line-height:1.02;letter-spacing:-.03em;margin:0 0 14px;max-width:15ch}
+h2 em{font-family:"Instrument Serif",serif;font-weight:400;font-style:italic;letter-spacing:0;color:var(--ac)}
+p{max-width:46ch;color:var(--ink2);margin:0 0 24px;text-shadow:0 0 3px #000,0 1px 14px #000}
+.btn{display:inline-flex;gap:10px;align-items:center;background:var(--ac);color:#04110e;padding:15px 22px;font-weight:600;text-decoration:none;width:max-content}
+.btn:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--ac);outline-offset:4px}
+.tag{font-size:13px;color:var(--ink2);margin-bottom:10px}
+.ui{position:fixed;left:clamp(16px,4vw,48px);right:clamp(16px,4vw,48px);bottom:16px;z-index:4;display:flex;justify-content:space-between;font-size:12px;color:var(--ink2);pointer-events:none}
+.ui button{pointer-events:auto;background:none;border:0;color:var(--ink2);font:inherit;cursor:pointer;padding:8px 0;min-height:44px}
+.note{position:fixed;top:70px;right:clamp(16px,4vw,48px);z-index:4;font-size:12px;color:var(--ink2);background:#0d1112cc;padding:6px 10px;border:1px solid #1d2526}
+.r{align-items:flex-end;text-align:right}.r p{margin-left:auto}
+@media(max-width:700px){nav a{margin-left:14px}section{padding-bottom:12vh}.note{top:58px}}
+</style>
+</head>
+<body>
+<canvas id="gl" aria-hidden="true"></canvas>
+<nav><b>Damian Larocca</b><div><a href="#proyectos">Proyectos</a><a href="#contacto">Contacto</a></div></nav>
+<div class="note">Prototipo del concepto “Molde”. No es el diseño final</div>
+<section id="inicio">
+  <h1>Damian Larocca</h1>
+  <div class="tag">Diseño y desarrollo web · Argentina</div>
+  <h2>Sitios web con <em>experiencia inmersiva</em></h2>
+  <p>Le doy forma a lo que tu marca quiere decir: la idea, las imágenes y el código, de punta a punta. Pasá el cursor sobre los pines.</p>
+</section>
+<section id="proyectos" class="r">
+  <div class="tag">Proyecto 01 · Marca ficticia</div>
+  <h2>Caudal, <em>ríos que perdieron el rumbo</em></h2>
+  <p>Clínica de flebología. Cómo hablar de várices con gente que llega con vergüenza o miedo, sin asustar ni prometer.</p>
+</section>
+<section id="contacto">
+  <div class="tag">Contacto</div>
+  <h2>Contame qué tiene que decir <em>tu marca</em></h2>
+  <p>Escribime y vemos si un recorrido así le sirve a tu proyecto.</p>
+  <a class="btn" href="https://wa.link/ujx0c6" target="_blank" rel="noopener">Escribime por WhatsApp →</a>
+</section>
+<div class="ui"><span id="fps"></span><button id="pause" type="button">Pausar movimiento</button></div>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+{
+const cv=document.getElementById('gl');
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const mobile=innerWidth<700;
+const COLS=mobile?52:150, ROWS=mobile?84:92, N=COLS*ROWS, S=1;
+const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x07090a);scene.fog=new THREE.Fog(0x07090a,70,150);
+const pm=new THREE.PMREMGenerator(renderer);scene.environment=pm.fromScene(new RoomEnvironment(),0.04).texture;scene.environmentIntensity=.6;
+const cam=new THREE.PerspectiveCamera(mobile?42:30,1,1,400);
+// pins
+const geo=new THREE.BoxGeometry(.82*S,.82*S,10);geo.translate(0,0,-5);
+const mat=new THREE.MeshStandardMaterial({color:0x9aa6a4,metalness:.55,roughness:.38});
+const mesh=new THREE.InstancedMesh(geo,mat,N);mesh.castShadow=mesh.receiveShadow=true;
+mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);scene.add(mesh);
+const back=new THREE.Mesh(new THREE.PlaneGeometry(3000,3000),new THREE.MeshStandardMaterial({color:0x07090a,roughness:1}));back.position.z=-9;back.receiveShadow=true;scene.add(back);
+scene.add(new THREE.AmbientLight(0x9fb5b2,.12));
+const key=new THREE.DirectionalLight(0xfff6ea,4.2);key.position.set(-80,70,30);key.castShadow=true;
+key.shadow.mapSize.set(2048,2048);Object.assign(key.shadow.camera,{left:-110,right:110,top:80,bottom:-80,near:1,far:300});key.shadow.bias=-.0004;scene.add(key);
+const rim=new THREE.DirectionalLight(0x36dcc0,1.6);rim.position.set(70,-30,20);scene.add(rim);
+const cur=new THREE.PointLight(0x36dcc0,0,40,1.6);cur.position.z=8;scene.add(cur);
+// heightmaps
+const W=COLS*4,H=ROWS*4,oc=document.createElement('canvas');oc.width=W;oc.height=H;const g=oc.getContext('2d',{willReadFrequently:true});
+function sample(draw){g.fillStyle='#000';g.fillRect(0,0,W,H);g.save();draw();g.restore();
+  const d=g.getImageData(0,0,W,H).data,out=new Float32Array(N);
+  for(let j=0;j<ROWS;j++)for(let i=0;i<COLS;i++){let s=0;for(let y=0;y<4;y++)for(let x=0;x<4;x++)s+=d[((j*4+y)*W+i*4+x)*4];out[j*COLS+i]=s/16/255;}return out;}
+function text(lines,size){g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.filter='blur(3px)';g.font=`${size}px "Archivo Black"`;
+  lines.forEach((l,k)=>g.fillText(l,W/2,H*(mobile?.52:.50)+(k-(lines.length-1)/2)*size*1.02));}
+let maps=[];
+function build(){
+  const fs=mobile?W*.15:W*.082;
+  maps=[
+   sample(()=>text(mobile?['DAMIAN','LAROCCA']:['DAMIAN','LAROCCA'],fs)),
+   sample(()=>{g.strokeStyle='#fff';g.lineCap='round';g.filter='blur(4px)';
+     const rnd=(s=>()=>(s=(s*16807)%2147483647)/2147483647)(7);
+     const br=(x,y,a,len,w,d)=>{if(d>6||w<2)return;const x2=x+Math.cos(a)*len,y2=y+Math.sin(a)*len;g.lineWidth=w;g.beginPath();g.moveTo(x,y);g.quadraticCurveTo((x+x2)/2+(rnd()-.5)*len*.5,(y+y2)/2+(rnd()-.5)*len*.5,x2,y2);g.stroke();
+       br(x2,y2,a-.35-rnd()*.3,len*.78,w*.72,d+1);br(x2,y2,a+.3+rnd()*.3,len*.74,w*.68,d+1);};
+     br(W*.25,H*.42,-.08,W*.11,H*.06,0);}),
+   sample(()=>{g.fillStyle='#fff';g.filter='blur(3px)';const cx=W*(mobile?.5:.58),cy=H*.40,u=Math.min(W,H)*.13;
+     g.beginPath();g.moveTo(cx-u*1.6,cy-u*.32);g.lineTo(cx+u*.2,cy-u*.32);g.lineTo(cx+u*.2,cy-u*.9);g.lineTo(cx+u*1.4,cy);g.lineTo(cx+u*.2,cy+u*.9);g.lineTo(cx+u*.2,cy+u*.32);g.lineTo(cx-u*1.6,cy+u*.32);g.closePath();g.fill();})
+  ];
+}
+// state
+const h=new Float32Array(N),v=new Float32Array(N),press=new Float32Array(N);
+const ox=-(COLS-1)*S/2,oy=(ROWS-1)*S/2,DEP=5.2;
+const m4=new THREE.Matrix4(),col=new THREE.Color(),dark=new THREE.Color(0x323a3b),light=new THREE.Color(0xf2f7f6),acc=new THREE.Color(0x36dcc0);
+const vig=new Float32Array(N);for(let j=0;j<ROWS;j++)for(let i=0;i<COLS;i++){const u=i/(COLS-1)-.5,w=j/(ROWS-1)-(mobile?.52:.50);vig[j*COLS+i]=Math.max(.12,1-Math.pow(Math.hypot(u*1.1,w*1.5)*1.7,2.2));}
+for(let k=0;k<N;k++)mesh.setColorAt(k,dark);
+function fit(){const w=innerWidth,hh=innerHeight;renderer.setSize(w,hh,false);cam.aspect=w/hh;
+  const vf=cam.fov*Math.PI/180,needH=ROWS*S*.8,needW=COLS*S*.8/cam.aspect;const dist=Math.max(needH,needW)/2/Math.tan(vf/2);
+  cam.position.set(mobile?0:-dist*.22,mobile?-dist*.38:-dist*.42,dist*.86);scene.fog.near=dist*.85;scene.fog.far=dist*1.5;cam.lookAt(0,mobile?-ROWS*.2:-ROWS*.17,0);cam.updateProjectionMatrix();}
+addEventListener('resize',fit);
+// pointer
+const ray=new THREE.Raycaster(),ndc=new THREE.Vector2(),plane=new THREE.Plane(new THREE.Vector3(0,0,1),-2),hit=new THREE.Vector3();
+let px=1e9,py=1e9,pOn=0,lastMove=0;
+function pt(e){ndc.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(ndc,cam);if(ray.ray.intersectPlane(plane,hit)){px=hit.x;py=hit.y;pOn=1;lastMove=performance.now();}}
+addEventListener('pointermove',e=>{if(e.pointerType!=='touch'||e.buttons)pt(e)},{passive:true});
+addEventListener('pointerleave',()=>pOn=0);
+// scroll
+let prog=0;const secs=[...document.querySelectorAll('section')];
+function onScroll(){const max=document.documentElement.scrollHeight-innerHeight;prog=max>0?scrollY/max*(maps.length-1):0;}
+addEventListener('scroll',onScroll,{passive:true});
+// pause
+let paused=reduce;const pb=document.getElementById('pause');const setP=()=>pb.textContent=paused?'Reanudar movimiento':'Pausar movimiento';setP();
+pb.onclick=()=>{paused=!paused;setP();if(!paused)loop();};
+// loop
+let t0=performance.now(),fr=0,ft=t0;const fpsEl=document.getElementById('fps');
+function step(dt,t){
+  const a=Math.min(Math.floor(prog),maps.length-2),f=prog-a,e=f*f*(3-2*f),A=maps[a],B=maps[a+1];
+  const R=mobile?6:7.5;
+  for(let j=0;j<ROWS;j++)for(let i=0;i<COLS;i++){const k=j*COLS+i,x=ox+i*S,y=oy-j*S;
+    let tg=(A[k]*(1-e)+B[k]*e)*DEP;
+    tg+=reduce?0:Math.sin(i*.18+t*.0011)*Math.cos(j*.21-t*.0009)*.18;
+    if(pOn){const dx=x-px,dy=y-py,d2=dx*dx+dy*dy;if(d2<R*R){const q=1-Math.sqrt(d2)/R;press[k]=Math.max(press[k],q*q*(DEP+.8));}}
+    press[k]*=Math.pow(.25,dt/1000*1.3);
+    tg-=press[k];
+    const fa=(tg-h[k])*120-v[k]*20;v[k]+=fa*dt/1000;h[k]+=v[k]*dt/1000;
+    m4.makeTranslation(x,y,h[k]);mesh.setMatrixAt(k,m4);
+    const c=Math.max(0,Math.min(1,h[k]/DEP));col.copy(dark).lerp(light,c);col.lerp(acc,Math.min(1,press[k]*.35));col.multiplyScalar(vig[k]);mesh.setColorAt(k,col);}
+  mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor.needsUpdate=true;
+  cur.intensity+=((pOn&&t-lastMove<1500?140:0)-cur.intensity)*.08;cur.position.x=px;cur.position.y=py;
+}
+let raf=0;
+function loop(){cancelAnimationFrame(raf);const tick=t=>{const dt=Math.min(40,t-t0);t0=t;step(dt,t);renderer.render(scene,cam);
+  fr++;if(t-ft>1000){fpsEl.textContent=fr+' fps · '+N+' pines';fr=0;ft=t;}
+  if(!paused&&!document.hidden)raf=requestAnimationFrame(tick);};raf=requestAnimationFrame(tick);}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!paused)loop()});
+function still(){for(let k=0;k<200;k++)step(16,0);renderer.render(scene,cam);}
+const go=()=>{build();fit();onScroll();for(let k=0;k<N;k++)h[k]=reduce?maps[0][k]*DEP:0;if(paused)still();else loop();};
+document.fonts.load('100px "Archivo Black"').then(go,go);
+addEventListener('scroll',()=>{if(paused){still()}},{passive:true});
+}
+</script>
+</body>
+</html>

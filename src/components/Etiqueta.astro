@@ -1,0 +1,17 @@
+---
+import type { HTMLAttributes } from 'astro/types';
+
+type Props = HTMLAttributes<'p'> & { texto: string };
+const { texto, class: clase, ...atributos } = Astro.props;
+---
+
+<p class:list={['etiqueta', clase]} {...atributos}>{texto}</p>
+
+<style>
+  .etiqueta {
+    color: var(--texto-2);
+    font-family: var(--fuente-texto);
+    font-size: var(--tamano-etiqueta);
+    line-height: 1.4;
+  }
+</style>

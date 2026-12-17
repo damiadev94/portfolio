@@ -1,0 +1,20 @@
+# Compilado
+dist/
+.astro/
+
+# Dependencias
+node_modules/
+
+# Registros
+*.log
+
+# Variables de entorno
+.env
+.env.*
+!.env.example
+
+# Sistema y editor
+.DS_Store
+Thumbs.db
+.idea/
+.claude/settings.local.json

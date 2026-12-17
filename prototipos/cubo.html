@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prototipo Cubo</title>
+<meta name="claude:search" content="Prototipo de hero 3D para un portfolio web: un cubo hecho de cientos de cubos chicos que respiran y cambian de tamaño. Se arrastra con el cursor y al hacer scroll se abre para mostrar la miniatura de un proyecto. Estética oscura con aristas metálicas y acento verde azulado.">
+<link href="https://fonts.googleapis.com/css2?family=Funnel+Display:wght@400;500;600&family=Funnel+Sans:wght@400;500&family=Instrument+Serif:ital@1&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#07090a;--ink:#e9eeed;--ink2:#8d9997;--ac:#36dcc0}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Funnel Sans",system-ui,sans-serif;overflow-x:clip}
+canvas#gl{position:fixed;inset:0;width:100vw;height:100vh;display:block;cursor:grab;touch-action:pan-y}
+canvas#gl:active{cursor:grabbing}
+nav{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:22px clamp(16px,4vw,48px);z-index:3;font-size:14px}
+nav b{font-weight:600}
+nav a{color:var(--ink);text-decoration:none;margin-left:22px;opacity:.8}
+section{position:relative;z-index:2;min-height:100vh;padding:0 clamp(16px,4vw,48px);display:flex;flex-direction:column;justify-content:flex-end;padding-bottom:10vh;pointer-events:none}
+section *{pointer-events:auto}
+h1{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+h2{font-family:"Funnel Display",sans-serif;font-weight:500;font-size:clamp(38px,6vw,96px);line-height:.98;letter-spacing:-.035em;margin:0 0 14px;max-width:14ch}
+h2 em{font-family:"Instrument Serif",serif;font-weight:400;font-style:italic;letter-spacing:-.01em;color:var(--ac)}
+p{max-width:42ch;color:var(--ink2);margin:0 0 24px;text-shadow:0 0 3px #000,0 1px 14px #000}
+.btn{display:inline-flex;background:var(--ac);color:#04110e;padding:15px 22px;font-weight:600;text-decoration:none;width:max-content}
+a:focus-visible,button:focus-visible{outline:2px solid var(--ac);outline-offset:4px}
+.tag{font-size:13px;color:var(--ink2);margin-bottom:10px}
+.ui{position:fixed;left:clamp(16px,4vw,48px);right:clamp(16px,4vw,48px);bottom:16px;z-index:4;display:flex;justify-content:space-between;font-size:12px;color:var(--ink2);pointer-events:none}
+.ui button{pointer-events:auto;background:none;border:0;color:var(--ink2);font:inherit;cursor:pointer;min-height:44px}
+.note{position:fixed;top:70px;right:clamp(16px,4vw,48px);z-index:4;font-size:12px;color:var(--ink2);background:#0d1112cc;padding:6px 10px;border:1px solid #1d2526}
+@media(max-width:700px){nav a{margin-left:14px}.note{top:58px}}
+</style>
+</head>
+<body>
+<canvas id="gl" aria-hidden="true"></canvas>
+<nav><b>Damian Larocca</b><div><a href="#proyectos">Proyectos</a><a href="#contacto">Contacto</a></div></nav>
+<div class="note">Prototipo del Gate B2 · concepto “Cubo”</div>
+<section id="inicio">
+  <h1>Damian Larocca</h1>
+  <div class="tag">Damian Larocca · Diseño y desarrollo web · Argentina</div>
+  <h2>Sitios web con <em>experiencia inmersiva</em></h2>
+  <p>Cada sitio que hago se arma pieza por pieza: la idea, las imágenes y el código. Arrastrá el cubo. Bajá y se abre para mostrar los proyectos.</p>
+  <a class="btn" href="https://wa.link/ujx0c6" target="_blank" rel="noopener">Escribime por WhatsApp →</a>
+</section>
+<section id="proyectos">
+  <div class="tag">Proyecto 01 · Marca ficticia</div>
+  <h2>Caudal, <em>ríos que perdieron el rumbo</em></h2>
+  <p>Clínica de flebología. Cómo hablar de várices con gente que llega con vergüenza o miedo, sin asustar ni prometer.</p>
+</section>
+<section id="contacto">
+  <div class="tag">Contacto</div>
+  <h2>Contame qué tiene que decir <em>tu marca</em></h2>
+  <p>Escribime y vemos si un recorrido así le sirve a tu proyecto.</p>
+  <a class="btn" href="https://wa.link/ujx0c6" target="_blank" rel="noopener">Escribime por WhatsApp →</a>
+</section>
+<div class="ui"><span id="fps"></span><button id="pause" type="button">Pausar movimiento</button></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
+{
+const cv=document.getElementById('gl'),reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let mobile=innerWidth<700;
+const R=new THREE.WebGLRenderer({canvas:cv,antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,1.5));
+R.toneMapping=THREE.ACESFilmicToneMapping;R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x07090a);scene.fog=new THREE.Fog(0x07090a,12,30);
+const pm=new THREE.PMREMGenerator(R);scene.environment=pm.fromScene(new RoomEnvironment(),.04).texture;scene.environmentIntensity=.55;
+const cam=new THREE.PerspectiveCamera(35,1,.1,100);
+scene.add(new THREE.AmbientLight(0xaabbbb,.12));
+const key=new THREE.DirectionalLight(0xfff4e8,2.6);key.position.set(-5,8,6);key.castShadow=true;key.shadow.mapSize.set(1024,1024);Object.assign(key.shadow.camera,{left:-7,right:7,top:7,bottom:-7});scene.add(key);
+const core=new THREE.PointLight(0x36dcc0,0,9,1.4);scene.add(core);
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(80,80),new THREE.MeshStandardMaterial({color:0x050607,roughness:.8,metalness:0,envMapIntensity:0}));floor.rotation.x=-Math.PI/2;floor.position.y=-3.2;floor.receiveShadow=true;scene.add(floor);
+// voxels
+const n=mobile?9:13,N=n*n*n,G=2.4/(n-1),B=G*.78;
+const mat=new THREE.MeshStandardMaterial({color:0xffffff,metalness:.75,roughness:.28});
+const mesh=new THREE.InstancedMesh(new RoundedBoxGeometry(B,B,B,mobile?1:2,B*.14),mat,N);mesh.castShadow=true;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+const root=new THREE.Group();root.add(mesh);scene.add(root);
+const base=[],shell=[],rnd=[];
+for(let i=0;i<n;i++)for(let j=0;j<n;j++)for(let k=0;k<n;k++){const p=new THREE.Vector3(i*G-1.2,j*G-1.2,k*G-1.2);base.push(p);
+  shell.push(i==0||j==0||k==0||i==n-1||j==n-1||k==n-1?1:0);rnd.push(Math.random());}
+const steel=new THREE.Color(0xd5dedd),teal=new THREE.Color(0x36dcc0),c=new THREE.Color();
+for(let q=0;q<N;q++){const core=1-base[q].length()/2.08;c.copy(steel).lerp(teal,shell[q]?0:Math.min(1,.4+core));mesh.setColorAt(q,c);}
+// thumbnail
+const AS=(location.pathname.includes('/prototipos/')?'../public/':'public/')+'proyectos/caudal/';
+const vid=document.createElement('video');Object.assign(vid,{src:AS+(mobile?'v01-loop-celular.mp4':'v01-loop.mp4'),muted:true,loop:true,playsInline:true,preload:'auto'});vid.setAttribute('muted','');
+const img=new THREE.TextureLoader().load(AS+'a01-miniatura.jpg');img.colorSpace=THREE.SRGBColorSpace;
+const vtex=new THREE.VideoTexture(vid);vtex.colorSpace=THREE.SRGBColorSpace;let vOk=false;vid.addEventListener('playing',()=>{vOk=true;tMat.map=vtex;tMat.needsUpdate=true});
+const tex=img;
+const tMat=new THREE.MeshBasicMaterial({map:tex,transparent:true,opacity:0,fog:false,depthWrite:false,depthTest:false});
+const thumb=new THREE.Mesh(new THREE.PlaneGeometry(3.2,1.8),tMat);thumb.renderOrder=10;scene.add(thumb);
+// interaction
+let rx=.55,ry=.785,vx=0,vy=.0018,drag=false,lx=0,ly=0,mx=0,my=0;
+cv.addEventListener('pointerdown',e=>{drag=true;lx=e.clientX;ly=e.clientY;cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointermove',e=>{mx=e.clientX/innerWidth*2-1;my=e.clientY/innerHeight*2-1;if(!drag)return;vy=(e.clientX-lx)*.0009;vx=(e.clientY-ly)*.0009;lx=e.clientX;ly=e.clientY});
+addEventListener('pointerup',()=>drag=false);
+let prog=0;const onS=()=>{const m=document.documentElement.scrollHeight-innerHeight;prog=m>0?scrollY/m*2:0};addEventListener('scroll',onS,{passive:true});
+function fit(){mobile=innerWidth<700;R.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.position.set(0,.8,mobile?14:10.5);cam.lookAt(0,0,0);cam.updateProjectionMatrix();}
+addEventListener('resize',fit);
+let paused=reduce;const pb=document.getElementById('pause');const sp=()=>pb.textContent=paused?'Reanudar movimiento':'Pausar movimiento';sp();pb.onclick=()=>{paused=!paused;sp();if(!paused)loop()};
+const wv=new THREE.Vector3(),m4=new THREE.Matrix4(),q4=new THREE.Quaternion(),e3=new THREE.Euler(),p3=new THREE.Vector3(),s3=new THREE.Vector3();
+let T=0,open=0;
+function step(dt){T+=dt;const t=reduce?0:T*.001;
+  if(!drag){vx*=.95;vy+=(.0018-vy)*.02;}
+  rx+=vx*dt/16;ry+=vy*dt/16;rx=Math.max(-1.1,Math.min(1.1,rx));
+  root.rotation.set(rx+my*.06,ry+mx*.1,0);
+  const ot=Math.max(0,1-Math.abs(prog-1)*1.25);open+=(Math.min(1,ot*1.25)-open)*Math.min(1,dt*.006);const eo=open*open*(3-2*open);
+  const breath=1+Math.sin(t*1.3)*.035*(1-eo);
+  root.updateMatrixWorld();const lim=mobile?-99:.35;
+  for(let q=0;q<N;q++){const b=base[q],d=b.length();
+    const wave=Math.sin(t*2.2-d*3.2+rnd[q]*.6);
+    let s=(.55+.45*(.5+.5*wave))*(shell[q]?1:.85);
+    const push=1+eo*(.75+rnd[q]*.75);
+    p3.copy(b).multiplyScalar(breath*push);
+    if(eo>0){s*=shell[q]?1-eo*.3:1-eo;}
+    if(eo>0&&!mobile){wv.copy(p3).applyMatrix4(root.matrixWorld);const k=Math.min(1,Math.max(0,(wv.x-lim)/1.2));s*=1-eo*(1-k);}
+    e3.set(eo*rnd[q]*2.4,eo*rnd[q]*1.7,0);q4.setFromEuler(e3);s3.setScalar(s);
+    m4.compose(p3,q4,s3);mesh.setMatrixAt(q,m4);}
+  mesh.instanceMatrix.needsUpdate=true;
+  const px=mobile?0:(prog<.5?2.4:prog<1.5?2.4-Math.min(1,(prog-.5)*1.6)*2.4*0+0:2.4);
+  root.position.x+=((mobile?0:2.4)-root.position.x)*.08;root.position.y=mobile?1.4:.3;
+  thumb.position.copy(root.position);thumb.quaternion.copy(cam.quaternion);const ts=.35+.65*eo;thumb.scale.setScalar(mobile?ts*.8:ts);
+  tMat.opacity=Math.max(0,(eo-.35)/.65);if(eo>.2&&!paused&&!reduce){if(vid.paused)vid.play().catch(()=>{})}else if(!vid.paused)vid.pause();
+  core.position.copy(root.position);core.intensity=8+eo*40;
+}
+let raf=0,t0=performance.now(),fr=0,ft=t0;const fe=document.getElementById('fps');
+function loop(){cancelAnimationFrame(raf);const tick=tt=>{const dt=Math.min(40,tt-t0);t0=tt;step(dt);R.render(scene,cam);fr++;if(tt-ft>1000){fe.textContent=fr+' fps · '+N+' cubos';fr=0;ft=tt}if(!paused&&!document.hidden)raf=requestAnimationFrame(tick)};raf=requestAnimationFrame(tick)}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!paused)loop()});
+const still=()=>{for(let i=0;i<90;i++)step(16);R.render(scene,cam)};addEventListener('scroll',()=>{if(paused)still()},{passive:true});
+fit();onS();if(paused)still();else loop();
+}
+</script>
+</body>
+</html>

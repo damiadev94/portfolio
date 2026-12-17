@@ -1,0 +1,97 @@
+---
+import Etiqueta from '../../components/Etiqueta.astro';
+
+const puntos = [
+  {
+    titulo: 'Idea primero.',
+    texto: 'Antes de diseñar, la marca tiene que entrar en una frase.',
+  },
+  {
+    titulo: 'Imágenes propias.',
+    texto: 'Dirijo y produzco las imágenes y los videos de cada escena.',
+  },
+  {
+    titulo: 'Código liviano.',
+    texto: 'Uso la técnica más simple que logre la escena, para que cargue rápido en un celular.',
+  },
+];
+---
+
+<section class="enfoque" id="enfoque" aria-labelledby="titulo-enfoque" data-enfoque>
+  <div class="planteo">
+    <Etiqueta texto="01 / Enfoque" />
+    <h2 id="titulo-enfoque">Un sitio que se recorre, no que se hojea</h2>
+    <p class="parrafo">
+      La mayoría de las webs muestran todo junto. Yo armo un recorrido: cada pantalla dice una sola
+      cosa y el movimiento está para explicarla, no para adornarla.
+    </p>
+  </div>
+  <ul data-lista>
+    {
+      puntos.map(({ titulo, texto }) => (
+        <li data-punto>
+          <h3>{titulo}</h3>
+          <p>{texto}</p>
+        </li>
+      ))
+    }
+  </ul>
+</section>
+
+<style>
+  .enfoque {
+    padding: 0 var(--margen-derecho) var(--espacio-secciones) var(--margen-izquierdo);
+  }
+
+  .planteo {
+    max-width: 44rem;
+  }
+
+  h2 {
+    margin: 24px 0;
+    font-size: var(--tamano-h2);
+    line-height: 1.05;
+    letter-spacing: -0.01em;
+  }
+
+  .parrafo {
+    max-width: 34em;
+  }
+
+  ul {
+    display: grid;
+    gap: 48px;
+    margin-top: 72px;
+  }
+
+  /* El ajuste alinea cada título con un punto de la columna. Lo calcula puntos-hero.ts. */
+  li {
+    max-width: 28em;
+    transform: translateY(var(--ajuste, 0));
+  }
+
+  h3 {
+    margin-bottom: 8px;
+    font-size: 1.25rem;
+    font-weight: 600;
+    line-height: 1.2;
+  }
+
+  @media (min-width: 1024px) {
+    .enfoque {
+      display: grid;
+      grid-template-columns: calc(var(--eje) - var(--margen-izquierdo)) 1fr;
+    }
+
+    .planteo {
+      padding-right: 96px;
+    }
+
+    ul {
+      gap: 72px;
+      align-content: start;
+      margin-top: 0;
+      padding-left: 36px;
+    }
+  }
+</style>

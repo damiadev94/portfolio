@@ -1,0 +1,58 @@
+---
+import '../styles/fuentes.css';
+import '../styles/tokens.css';
+import '../styles/base.css';
+import funnelDisplay from '@fontsource-variable/funnel-display/files/funnel-display-latin-wght-normal.woff2?url';
+import funnelSans from '@fontsource-variable/funnel-sans/files/funnel-sans-latin-wght-normal.woff2?url';
+import ControlMovimiento from '../components/ControlMovimiento.astro';
+import { sitio } from '../config/site';
+
+interface Props {
+  titulo: string;
+  descripcion: string;
+}
+const { titulo, descripcion } = Astro.props;
+---
+
+<!doctype html>
+<html lang={sitio.idioma} data-movimiento="quieto">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content={descripcion} />
+    <meta name="theme-color" content="#07090a" />
+    <title>{titulo}</title>
+    <link rel="preload" href={funnelDisplay} as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={funnelSans} as="font" type="font/woff2" crossorigin />
+    {/* Decide el movimiento antes de pintar. El resto está en lib/movimiento.ts. */}
+    <script is:inline>
+      (() => {
+        const raiz = document.documentElement;
+        let preferencia = null;
+        let yaEntro = false;
+        try {
+          preferencia = localStorage.getItem('movimiento');
+          yaEntro = sessionStorage.getItem('entrada-vista') === 'si';
+        } catch (error) {
+          console.warn('Almacenamiento bloqueado', error);
+        }
+        const reducido = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const quieto = preferencia ? preferencia === 'pausado' : reducido;
+        raiz.dataset.movimiento = quieto ? 'quieto' : 'activo';
+        // La entrada del texto se ve una vez por visita.
+        if (!quieto && !yaEntro) {
+          raiz.dataset.entrada = 'si';
+          try {
+            sessionStorage.setItem('entrada-vista', 'si');
+          } catch (error) {
+            console.warn('No se pudo recordar la entrada', error);
+          }
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <slot />
+    <ControlMovimiento />
+  </body>
+</html>

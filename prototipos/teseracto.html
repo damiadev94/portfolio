@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prototipo Teseracto</title>
+<meta name="claude:search" content="Prototipo de hero 3D para un portfolio web: un teseracto, un cubo de cuatro dimensiones, que gira y se puede arrastrar con el cursor. Al hacer scroll gira en la cuarta dimensión y muestra un proyecto en una de sus caras. Estética oscura con aristas metálicas y acento verde azulado.">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=Instrument+Serif:ital@1&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#07090a;--ink:#e9eeed;--ink2:#8d9997;--ac:#36dcc0}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Inter Tight",system-ui,sans-serif;overflow-x:clip}
+canvas#gl{position:fixed;inset:0;width:100vw;height:100vh;display:block;cursor:grab;touch-action:pan-y}
+canvas#gl:active{cursor:grabbing}
+nav{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:22px clamp(16px,4vw,48px);z-index:3;font-size:14px}
+nav b{font-weight:600}
+nav a{color:var(--ink);text-decoration:none;margin-left:22px;opacity:.8}
+section{position:relative;z-index:2;min-height:100vh;padding:0 clamp(16px,4vw,48px);display:flex;flex-direction:column;justify-content:flex-end;padding-bottom:10vh;pointer-events:none}
+section *{pointer-events:auto}
+h1{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+h2{font-weight:600;font-size:clamp(30px,4.4vw,60px);line-height:1.02;letter-spacing:-.03em;margin:0 0 14px;max-width:14ch}
+h2 em{font-family:"Instrument Serif",serif;font-weight:400;font-style:italic;letter-spacing:0;color:var(--ac)}
+p{max-width:42ch;color:var(--ink2);margin:0 0 24px;text-shadow:0 0 3px #000,0 1px 14px #000}
+.btn{display:inline-flex;background:var(--ac);color:#04110e;padding:15px 22px;font-weight:600;text-decoration:none;width:max-content}
+a:focus-visible,button:focus-visible{outline:2px solid var(--ac);outline-offset:4px}
+.tag{font-size:13px;color:var(--ink2);margin-bottom:10px}
+.ui{position:fixed;left:clamp(16px,4vw,48px);right:clamp(16px,4vw,48px);bottom:16px;z-index:4;display:flex;justify-content:space-between;font-size:12px;color:var(--ink2);pointer-events:none}
+.ui button{pointer-events:auto;background:none;border:0;color:var(--ink2);font:inherit;cursor:pointer;min-height:44px}
+.note{position:fixed;top:70px;right:clamp(16px,4vw,48px);z-index:4;font-size:12px;color:var(--ink2);background:#0d1112cc;padding:6px 10px;border:1px solid #1d2526}
+@media(max-width:700px){nav a{margin-left:14px}.note{top:58px}}
+</style>
+</head>
+<body>
+<canvas id="gl" aria-hidden="true"></canvas>
+<nav><b>Damian Larocca</b><div><a href="#proyectos">Proyectos</a><a href="#contacto">Contacto</a></div></nav>
+<div class="note">Prototipo del concepto “Teseracto”. No es el diseño final</div>
+<section id="inicio">
+  <h1>Damian Larocca</h1>
+  <div class="tag">Diseño y desarrollo web · Argentina</div>
+  <h2>Sitios web con <em>una dimensión más</em></h2>
+  <p>Diseño y programo sitios con experiencia inmersiva: la idea, las imágenes y el código, de punta a punta. Arrastrá el teseracto. Bajá para girarlo en la cuarta dimensión.</p>
+</section>
+<section id="proyectos">
+  <div class="tag">Proyecto 01 · Marca ficticia</div>
+  <h2>Caudal, <em>ríos que perdieron el rumbo</em></h2>
+  <p>Clínica de flebología. Cómo hablar de várices con gente que llega con vergüenza o miedo, sin asustar ni prometer.</p>
+</section>
+<section id="contacto">
+  <div class="tag">Contacto</div>
+  <h2>Contame qué tiene que decir <em>tu marca</em></h2>
+  <p>Escribime y vemos si un recorrido así le sirve a tu proyecto.</p>
+  <a class="btn" href="https://wa.link/ujx0c6" target="_blank" rel="noopener">Escribime por WhatsApp →</a>
+</section>
+<div class="ui"><span id="fps"></span><button id="pause" type="button">Pausar movimiento</button></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+{
+const cv=document.getElementById('gl'),reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let mobile=innerWidth<700;
+const R=new THREE.WebGLRenderer({canvas:cv,antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,1.5));
+R.toneMapping=THREE.ACESFilmicToneMapping;R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x07090a);scene.fog=new THREE.Fog(0x07090a,14,34);
+const pm=new THREE.PMREMGenerator(R);scene.environment=pm.fromScene(new RoomEnvironment(),.04).texture;scene.environmentIntensity=.7;
+const cam=new THREE.PerspectiveCamera(35,1,.1,100);
+scene.add(new THREE.AmbientLight(0xaabbbb,.15));
+const key=new THREE.DirectionalLight(0xfff4e8,3);key.position.set(-5,8,6);key.castShadow=true;key.shadow.mapSize.set(1024,1024);Object.assign(key.shadow.camera,{left:-6,right:6,top:6,bottom:-6});scene.add(key);
+const rim=new THREE.PointLight(0x36dcc0,14,14,1.6);rim.position.set(1,3,-4);scene.add(rim);
+// floor with fading grid
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(80,80),new THREE.MeshStandardMaterial({color:0x030404,roughness:.6,metalness:.2,envMapIntensity:0}));floor.rotation.x=-Math.PI/2;floor.position.y=-2.6;floor.receiveShadow=true;scene.add(floor);
+
+// tesseract
+const V=[];for(let i=0;i<16;i++)V.push([i&1?1:-1,i&2?1:-1,i&4?1:-1,i&8?1:-1]);
+const E=[];for(let i=0;i<16;i++)for(let b=0;b<4;b++){const j=i^(1<<b);if(i<j)E.push([i,j]);}
+const root=new THREE.Group();scene.add(root);
+const steel=new THREE.MeshStandardMaterial({color:0xdfe7e6,metalness:.9,roughness:.22});
+const glow=new THREE.MeshStandardMaterial({color:0x36dcc0,emissive:0x36dcc0,emissiveIntensity:1.4,metalness:.3,roughness:.4});
+const cyl=new THREE.CylinderGeometry(1,1,1,10,1);
+const eMesh=new THREE.InstancedMesh(cyl,steel,E.length);eMesh.castShadow=true;root.add(eMesh);
+const nMesh=new THREE.InstancedMesh(new THREE.SphereGeometry(1,16,12),glow,16);nMesh.castShadow=true;root.add(nMesh);
+const eCol=new THREE.Color(),cA=new THREE.Color(0xdfe7e6),cB=new THREE.Color(0x36dcc0);
+for(let k=0;k<E.length;k++)eMesh.setColorAt(k,cA);
+// project face (w=+1 cell, z=+1 face): vertices x,y in ±1
+const tex=(()=>{const c=document.createElement('canvas');c.width=1024;c.height=1024;const g=c.getContext('2d');
+  g.fillStyle='#f3efe6';g.fillRect(0,0,1024,1024);g.strokeStyle='#c9743a';g.lineCap='round';
+  const br=(x,y,a,l,w,d)=>{if(d>6)return;const x2=x+Math.cos(a)*l,y2=y+Math.sin(a)*l;g.lineWidth=w;g.beginPath();g.moveTo(x,y);g.quadraticCurveTo((x+x2)/2+20,(y+y2)/2-15,x2,y2);g.stroke();br(x2,y2,a-.4,l*.76,w*.7,d+1);br(x2,y2,a+.35,l*.72,w*.66,d+1);};
+  br(512,980,-Math.PI/2,260,26,0);g.strokeStyle='#5a2440';br(380,900,-Math.PI/2-.3,180,14,2);
+  g.fillStyle='#10150f';g.font='600 92px Georgia,serif';g.fillText('Caudal',64,140);g.font='32px sans-serif';g.fillStyle='#10150faa';g.fillText('Proyecto 01 · Marca ficticia',68,196);
+  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t;})();
+const fGeo=new THREE.BufferGeometry();fGeo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(12),3));fGeo.setAttribute('uv',new THREE.BufferAttribute(new Float32Array([0,0,1,0,0,1,1,1]),2));fGeo.setIndex([0,1,2,2,1,3]);
+const fMat=new THREE.MeshBasicMaterial({map:tex,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false,fog:false});
+const face=new THREE.Mesh(new THREE.PlaneGeometry(2,2),fMat);scene.add(face);
+const FI=[0b1100,0b1101,0b1110,0b1111];// x-,x+ / y-,y+ at z=+1,w=+1
+// math
+const P=new Array(16);for(let i=0;i<16;i++)P[i]=new THREE.Vector3();
+function proj(a,b,c,sc){for(let i=0;i<16;i++){let[x,y,z,w]=V[i];
+  let t=x*Math.cos(a)-w*Math.sin(a);w=x*Math.sin(a)+w*Math.cos(a);x=t;
+  t=y*Math.cos(b)-w*Math.sin(b);w=y*Math.sin(b)+w*Math.cos(b);y=t;
+  t=z*Math.cos(c)-w*Math.sin(c);w=z*Math.sin(c)+w*Math.cos(c);z=t;
+  const k=2.6/(3.2-w);P[i].set(x*k*sc,y*k*sc,z*k*sc);}}
+const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),up=new THREE.Vector3(0,1,0),d=new THREE.Vector3(),mid=new THREE.Vector3(),s3=new THREE.Vector3();
+// interaction
+let rx=.6,ry=.785,vx=0,vy=.0025,drag=false,lx=0,ly=0,hov=0,mx=0,my=0;
+cv.addEventListener('pointerdown',e=>{drag=true;lx=e.clientX;ly=e.clientY;cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointermove',e=>{mx=e.clientX/innerWidth*2-1;my=e.clientY/innerHeight*2-1;if(!drag)return;vy=(e.clientX-lx)*.0009;vx=(e.clientY-ly)*.0009;lx=e.clientX;ly=e.clientY;hov=1});
+addEventListener('pointerup',()=>drag=false);
+let prog=0;const onS=()=>{const m=document.documentElement.scrollHeight-innerHeight;prog=m>0?scrollY/m*2:0};addEventListener('scroll',onS,{passive:true});
+function fit(){mobile=innerWidth<700;R.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.position.set(0,.6,mobile?15.5:10.5);cam.lookAt(0,0,0);cam.updateProjectionMatrix();}
+addEventListener('resize',fit);
+let paused=reduce;const pb=document.getElementById('pause');const sp=()=>pb.textContent=paused?'Reanudar movimiento':'Pausar movimiento';sp();pb.onclick=()=>{paused=!paused;sp();if(!paused)loop()};
+let T=0,a4=0;
+function step(dt){T+=dt;
+  if(!drag){vx*=.95;vy+=(.0025-vy)*.02;}
+  rx+=vx*dt/16;ry+=vy*dt/16;rx=Math.max(-1.2,Math.min(1.2,rx));
+  root.rotation.set(rx+my*.08,ry+mx*.12,.0);
+  const tgt=prog*Math.PI/2+(reduce?0:T*.00012);a4+=(tgt-a4)*.06;
+  const sc=mobile?1.05:1.15;proj(a4,a4*.35,.0,sc);
+  // place group
+  const px=2.6;
+  root.position.x+=((mobile?0:px)-root.position.x)*.08;root.position.y=mobile?1.3:.35;
+  const r=.022*sc;
+  E.forEach(([i,j],k)=>{d.subVectors(P[j],P[i]);const L=d.length();mid.addVectors(P[i],P[j]).multiplyScalar(.5);q.setFromUnitVectors(up,d.normalize());s3.set(r,L,r);m4.compose(mid,q,s3);eMesh.setMatrixAt(k,m4);
+    const inner=(V[i][3]+V[j][3])<0?1:0;eCol.copy(cA).lerp(cB,inner*(.35+.65*Math.min(1,prog)));eMesh.setColorAt(k,eCol);});
+  for(let i=0;i<16;i++){const s=.05*sc;s3.set(s,s,s);q.identity();m4.compose(P[i],q,s3);nMesh.setMatrixAt(i,m4);}
+  eMesh.instanceMatrix.needsUpdate=nMesh.instanceMatrix.needsUpdate=eMesh.instanceColor.needsUpdate=true;
+  face.position.copy(root.position);face.quaternion.copy(cam.quaternion);
+  const fo=Math.max(0,1-Math.abs(prog-1)*1.6);fMat.opacity+=(fo-fMat.opacity)*.15;
+  glow.emissiveIntensity=1+Math.sin(T*.003)*.3;
+}
+let raf=0,t0=performance.now(),fr=0,ft=t0;const fe=document.getElementById('fps');
+function loop(){cancelAnimationFrame(raf);const tick=t=>{const dt=Math.min(40,t-t0);t0=t;step(dt);R.render(scene,cam);fr++;if(t-ft>1000){fe.textContent=fr+' fps';fr=0;ft=t}if(!paused&&!document.hidden)raf=requestAnimationFrame(tick)};raf=requestAnimationFrame(tick)}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!paused)loop()});
+const still=()=>{for(let i=0;i<120;i++)step(16);R.render(scene,cam)};addEventListener('scroll',()=>{if(paused)still()},{passive:true});
+fit();onS();if(paused)still();else loop();
+}
+</script>
+</body>
+</html>

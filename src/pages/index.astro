@@ -1,0 +1,11 @@
+---
+import { sitio } from '../config/site';
+import Base from '../layouts/Base.astro';
+import Hero from '../scenes/s01-hero/Hero.astro';
+---
+
+<Base titulo={sitio.nombre} descripcion={sitio.descripcion}>
+  <main>
+    <Hero />
+  </main>
+</Base>

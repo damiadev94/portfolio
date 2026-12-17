@@ -1,0 +1,45 @@
+---
+import type { HTMLAttributes } from 'astro/types';
+import { sitio } from '../config/site';
+
+type Props = HTMLAttributes<'a'>;
+const { class: clase, ...atributos } = Astro.props;
+---
+
+<a class:list={['boton', clase]} href={sitio.enlaces.whatsapp} {...atributos}>
+  Escribime por WhatsApp
+  <svg viewBox="0 0 16 12" width="16" height="12" aria-hidden="true">
+    <path d="M0 6h14M9 1l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.5"></path>
+  </svg>
+</a>
+
+<style>
+  .boton {
+    display: inline-flex;
+    align-items: center;
+    gap: 14px;
+    width: max-content;
+    height: 52px;
+    padding: 0 24px;
+    background: var(--acento);
+    color: var(--texto-sobre-acento);
+    font-size: 1.0625rem;
+    font-weight: 500;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  svg {
+    transition: transform var(--duracion-micro) var(--curva);
+  }
+
+  @media (hover: hover) {
+    .boton:hover svg {
+      transform: translateX(6px);
+    }
+  }
+
+  :global(html[data-movimiento='quieto']) svg {
+    transition: none;
+  }
+</style>

@@ -1,0 +1,83 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background-color: var(--fondo);
+  color: var(--texto);
+  font-family: var(--fuente-texto);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  font-size: var(--tamano-texto);
+  line-height: var(--interlineado-texto);
+}
+
+h1,
+h2,
+h3,
+p,
+ul {
+  margin: 0;
+  padding: 0;
+}
+
+h1,
+h2 {
+  font-family: var(--fuente-titular);
+  font-size: var(--tamano-titular);
+  font-weight: var(--peso-titular);
+  line-height: var(--interlineado-titular);
+  letter-spacing: var(--espaciado-titular);
+  text-wrap: balance;
+}
+
+/* Palabra destacada: una por titular. */
+h1 em,
+h2 em {
+  color: var(--acento);
+  font-family: var(--fuente-destacada);
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+
+ul {
+  list-style: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--acento);
+  outline-offset: 4px;
+}
+
+.solo-lector {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Entrada del texto: sube 24 px con opacidad. Solo si el movimiento está activo. */
+html[data-entrada] [data-entra] {
+  animation: entrar var(--duracion-entrada) var(--curva) both;
+  animation-delay: var(--retraso, 0ms);
+}
+
+html[data-movimiento='quieto'] [data-entra] {
+  animation: none;
+}
+
+@keyframes entrar {
+  from {
+    opacity: 0;
+    transform: translateY(var(--desplazamiento-entrada));
+  }
+}
