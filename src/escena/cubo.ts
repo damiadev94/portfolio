@@ -23,7 +23,8 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { cubo as controlesCubo } from '../config/controles';
 import { progresoLinea } from '../lib/pasos';
 
-const { piezas, material, nucleo, respiracion, entrada, apertura, cursor, enfoque, armado } = controlesCubo;
+const { piezas, material, nucleo, respiracion, entrada, apertura, cursor, vibracion, enfoque, armado } =
+  controlesCubo;
 const VUELTA = Math.PI * 2;
 const RADIANES = Math.PI / 180;
 const GIRO_X = apertura.giro[0] * RADIANES;
@@ -37,6 +38,10 @@ const RADIO_MINIMO = 1e-4;
 /** Tope de la corrección de perspectiva para piezas que pasan muy cerca de la cámara. */
 const PROFUNDIDAD_MINIMA = 0.5;
 const GIRO_CURSOR = cursor.giro * RADIANES;
+const GIRO_VIBRACION = vibracion.giro * RADIANES;
+const VELOCIDAD_VIBRACION = vibracion.frecuencia * VUELTA;
+/** Hasta dónde llega el cráter desde donde el rayo toca la caja del cursor, más grande que el cubo. */
+const PROFUNDIDAD_CRATER = cursor.profundidad + cursor.margen;
 
 /** Arranca y llega con velocidad cero: la apertura no tiene tirones. */
 function suavizar(valor: number): number {
@@ -113,6 +118,10 @@ export interface EstadoCubo {
   direccionCursor: Vector3;
   /** De 0 a 1: 0 sin cursor encima. */
   fuerzaCursor: number;
+  /** De 0 a 1: qué tan cerca está el cursor del cubo. 1 encima. Hace temblar las piezas. */
+  cercania: number;
+  /** Punto del rayo del cursor más cercano al centro, en coordenadas del cubo. */
+  puntoCercano: Vector3;
   /** Distancia de la cámara al centro del cubo: corrige la perspectiva del hueco y el recorte. */
   profundidad: number;
 }
@@ -246,6 +255,9 @@ export class Cubo {
     // El cursor solo mueve el cubo armado.
     const fuerzaCursor = suavizar(estado.fuerzaCursor) * (1 - suavizar(progresoApertura));
     const conCursor = fuerzaCursor > 0.001;
+    const temblor = estado.cercania * (1 - suavizar(progresoApertura));
+    const conTemblor = temblor > 0.001;
+    const tiempoTemblor = segundos * VELOCIDAD_VIBRACION;
     const ejeRecorte = recorte?.eje === 'y' ? 1 : 0;
     const conRecorte = recorte !== null && recorte.peso > 0;
     const enPantalla = abierto && (conRecorte || hueco !== null);
@@ -285,11 +297,11 @@ export class Cubo {
       if (conCursor) {
         this.relativo.copy(this.posicion).sub(estado.cursor);
         const adentro = this.relativo.dot(estado.direccionCursor);
-        if (adentro < cursor.profundidad) {
+        if (adentro < PROFUNDIDAD_CRATER) {
           // Lo que la pieza está corrida del eje del rayo.
           this.lateral.copy(estado.direccionCursor).multiplyScalar(-adentro).add(this.relativo);
           const aparte = this.lateral.length();
-          const hondo = limitar(adentro / cursor.profundidad, 0, 1);
+          const hondo = limitar(adentro / PROFUNDIDAD_CRATER, 0, 1);
           const radio = cursor.radio * (1 - cursor.cono * hondo);
           if (aparte < radio) {
             // Abierto del todo hasta `firme`; de ahí al fondo se cierra de a poco.
@@ -306,9 +318,28 @@ export class Cubo {
         }
       }
 
+      // Temblor: más fuerte en las piezas del lado del cursor. Dos senos por eje, sin patrón visible.
+      let giroTemblorX = 0;
+      let giroTemblorY = 0;
+      if (conTemblor) {
+        const lejania = limitar(this.posicion.distanceTo(estado.puntoCercano) / piezas.lado, 0, 1);
+        const fuerza = temblor * (1 - (1 - vibracion.lejos) * lejania);
+        const fase = azar * 37 + indice;
+        const temblorX = Math.sin(tiempoTemblor + fase) + 0.5 * Math.sin(tiempoTemblor * 2.3 + fase * 1.7);
+        const temblorY = Math.sin(tiempoTemblor * 1.13 + fase * 2.1) + 0.5 * Math.sin(tiempoTemblor * 2.7 + fase);
+        const temblorZ = Math.sin(tiempoTemblor * 0.91 + fase * 3.3) + 0.5 * Math.sin(tiempoTemblor * 1.9 + fase * 0.6);
+        // Los dos senos suman hasta 1,5: se normaliza para que `amplitud` sea el máximo.
+        const paso = (fuerza * vibracion.amplitud) / 1.5;
+        this.posicion.x += temblorX * paso;
+        this.posicion.y += temblorY * paso;
+        this.posicion.z += temblorZ * paso;
+        giroTemblorX = (temblorY / 1.5) * fuerza * GIRO_VIBRACION;
+        giroTemblorY = (temblorZ / 1.5) * fuerza * GIRO_VIBRACION;
+      }
+
       let rotacion = this.rotacionNula;
-      if (giroCrater !== 0 && !abierto) {
-        this.giro.set(giroCrater, giroCrater * 0.7, 0);
+      if ((giroCrater !== 0 || conTemblor) && !abierto) {
+        this.giro.set(giroCrater + giroTemblorX, giroCrater * 0.7 + giroTemblorY, 0);
         rotacion = this.rotacion.setFromEuler(this.giro);
       }
       // Su propia apertura: en S04 su capa vuelve a armarse cuando entra su paso.

@@ -20,7 +20,18 @@ import { cubo } from '../config/controles';
 import { Escena, type Zona } from './escena';
 import { alCambiarMovimiento, esFundido, estaQuieto } from '../lib/movimiento';
 
-const { piezas, arrastre, entrada, respiracion, apertura, cursor, enfoque, nucleo, nebulosa: controlesNebulosa } = cubo;
+const {
+  piezas,
+  arrastre,
+  entrada,
+  respiracion,
+  apertura,
+  cursor,
+  vibracion,
+  enfoque,
+  nucleo,
+  nebulosa: controlesNebulosa,
+} = cubo;
 /** Mismo corte que la grilla de 12 columnas en tokens.css. */
 const CONSULTA_COMPUTADORA = '(min-width: 1024px)';
 const CONSULTA_CURSOR = '(hover: hover) and (pointer: fine)';
@@ -197,10 +208,13 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
   }
   const escalaMiniatura = esComputadora ? 1 : apertura.miniatura.escalaCelular;
   const mitadCaja = (piezas.lado / 2) * MARGEN_CAJA_CURSOR;
-  const cajaCursor = new Box3(
+  // El clic usa el cubo; el cráter, una caja más grande: empieza a abrirse antes de llegar.
+  const cajaClic = new Box3(
     new Vector3(-mitadCaja, -mitadCaja, -mitadCaja),
     new Vector3(mitadCaja, mitadCaja, mitadCaja),
   );
+  const cajaCursor = cajaClic.clone().expandByScalar(cursor.margen);
+  const puntoDescartado = new Vector3();
   const contarCuadro = crearContador();
 
   // La entrada se ve una vez por visita, igual que la del texto.
@@ -255,6 +269,9 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
   let grillaCambiando = false;
   let sobreCubo = false;
   let fuerzaCursor = 0;
+  let cercaniaObjetivo = 0;
+  let cercania = 0;
+  const puntoCercano = new Vector3();
   let pendienteX = 0;
   let pendienteY = 0;
   let cuadro = 0;
@@ -271,6 +288,8 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
     cursor: cursorSuave,
     direccionCursor: direccionSuave,
     fuerzaCursor: 0,
+    cercania: 0,
+    puntoCercano,
     profundidad: 1,
   };
   const recorte: Recorte = { eje: esComputadora ? 'x' : 'y', limite: 0, peso: 0 };
@@ -378,6 +397,9 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
     const fuerzaObjetivo = sobreCubo && !quieto && !puntero ? 1 : 0;
     fuerzaCursor += (fuerzaObjetivo - fuerzaCursor) * suavizadoCursor;
     if (Math.abs(fuerzaObjetivo - fuerzaCursor) < DIFERENCIA_MINIMA) fuerzaCursor = fuerzaObjetivo;
+    const cercaniaMeta = quieto || puntero ? 0 : cercaniaObjetivo;
+    cercania += (cercaniaMeta - cercania) * Math.min(1, vibracion.suavizado * pasos);
+    if (Math.abs(cercaniaMeta - cercania) < DIFERENCIA_MINIMA) cercania = cercaniaMeta;
     if (grilla) {
       grilla.atenuar(fuerzaCursor);
       grillaCambiando = grilla.avanzar(dtMs, pasos);
@@ -425,6 +447,7 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
     estadoCubo.aperturaPiezas = fundido ? 0 : recorrido.aperturaPiezas;
     estadoCubo.armado = recorrido.armado;
     estadoCubo.fuerzaCursor = fuerzaCursor;
+    estadoCubo.cercania = cercania;
     estadoCubo.profundidad = escena.distanciaCamara;
     cuboMalla.actualizar(estadoCubo);
 
@@ -479,9 +502,21 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
     return escena.toca(x, y, ancho, alto, miniatura.malla);
   };
 
-  const tocaCubo = (evento: PointerEvent): boolean => {
+  /** Con la caja del cursor, guarda dónde entra el rayo y hacia dónde va. */
+  const tocaCubo = (evento: PointerEvent, caja: Box3 = cajaCursor): boolean => {
     const { x, y, ancho, alto } = enCanvas(evento);
-    return escena.tocaCaja(x, y, ancho, alto, cuboMalla.grupo, cajaCursor, cursorObjetivo, direccionObjetivo);
+    if (caja === cajaCursor) {
+      return escena.tocaCaja(x, y, ancho, alto, cuboMalla.grupo, caja, cursorObjetivo, direccionObjetivo);
+    }
+    return escena.tocaCaja(x, y, ancho, alto, cuboMalla.grupo, caja, puntoDescartado);
+  };
+
+  /** De 0 a 1: 1 con el cursor sobre el cubo, 0 a `vibracion.alcance` del borde o más lejos. */
+  const medirCercania = (evento: PointerEvent): number => {
+    const { x, y, ancho, alto } = enCanvas(evento);
+    const distancia = escena.distanciaRayo(x, y, ancho, alto, cuboMalla.grupo, puntoCercano);
+    const afuera = Math.min(1, Math.max(0, (distancia - mitadCaja) / vibracion.alcance));
+    return 1 - suavizar(afuera);
   };
 
   const alApretar = (evento: PointerEvent): void => {
@@ -519,13 +554,14 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
       // El cubo armado reacciona al cursor. Al empezar a tocarlo, el punto salta sin suavizar.
       const antes = sobreCubo;
       sobreCubo = sobreCanvas && recorrido.apertura < 1 && tocaCubo(evento);
+      cercaniaObjetivo = sobreCanvas && recorrido.apertura < 1 ? medirCercania(evento) : 0;
       if (sobreCubo && !antes && fuerzaCursor === 0) {
         cursorSuave.copy(cursorObjetivo);
         direccionSuave.copy(direccionObjetivo);
       }
       if (sobreCubo !== antes || sobreCubo) pedirCuadro();
       // La miniatura y el cubo armado son clicables: la mano en lugar de la de arrastrar.
-      const cuboClicable = sobreCubo && accionCubo !== null && enS01();
+      const cuboClicable = sobreCubo && accionCubo !== null && enS01() && tocaCubo(evento, cajaClic);
       canvas.classList.toggle('sobre-enlace', encima || cuboClicable);
     }
     if (!puntero || evento.pointerId !== puntero.id) return;
@@ -538,6 +574,7 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
   };
 
   const alSalir = (): void => {
+    cercaniaObjetivo = 0;
     if (!sobreCubo) return;
     sobreCubo = false;
     pedirCuadro();
@@ -559,7 +596,7 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
     // Un clic (no un arrastre) sobre la miniatura abre el proyecto; sobre el cubo armado, baja a S02.
     if (tocaMiniatura(evento)) {
       window.location.assign(opciones.enlace);
-    } else if (accionCubo && enS01() && tocaCubo(evento)) {
+    } else if (accionCubo && enS01() && tocaCubo(evento, cajaClic)) {
       accionCubo();
     }
   };

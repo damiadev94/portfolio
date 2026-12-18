@@ -350,6 +350,9 @@ Unidades del archivo: ángulos en grados, tiempos en segundos (como GSAP). El c�
 | `cubo.enfoque.distanciaCamara` | 1 | Tamaño del cubo abierto en S02 (menos = más grande) |
 | `cubo.cursor.radio` / `.profundidad` / `.firme` / `.cono` | 1,4 / 1,8 / 0,65 / 0,3 | Forma del cráter: ancho, hasta dónde llega, cuánto está abierto del todo y cuánto se angosta |
 | `cubo.cursor.empuje` / `.salida` / `.achicar` / `.giro` | 1 / 0,45 / 0,85 / 110° | Cuánto se corren a los costados y hacia la cámara, se achican y giran las piezas del cráter |
+| `cubo.cursor.margen` | 0,9 | Distancia al borde, en unidades, a la que el cráter empieza a abrirse |
+| `cubo.vibracion.alcance` / `.amplitud` / `.giro` | 3 / 0,03 / 4° | Temblor de las piezas al acercarse el cursor: desde dónde empieza, cuánto se corren y giran |
+| `cubo.vibracion.frecuencia` / `.lejos` / `.suavizado` | 11 / 0,35 / 0,08 | Temblores por segundo, cuánto tiemblan las del lado opuesto, qué tan rápido sube y baja |
 | `cubo.cursor.luz` | 1,6 | Cuánto se enciende el núcleo con el cursor encima |
 | `cubo.nebulosa.intensidadCursor` / `.blanco` | 2,6 / 0,6 | Brillo extra con el cursor y cuánto se aclara a blanco lo más brillante |
 | `cubo.chispas.cantidad` / `.tamano` / `.intensidad` | 300 / 0,09 / 3,5 | Puntos de luz adentro, visibles por el cráter |

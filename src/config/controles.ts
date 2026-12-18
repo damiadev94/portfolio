@@ -87,6 +87,7 @@ export const cubo = {
     // Cráter: el cubo armado se abre donde está el cursor y deja ver el interior.
     // No hay en el celular ni quieto.
     radio: 2, // 0,3–2 · unidades · ancho del cráter en la superficie
+    margen: 0.9, // 0–2 · unidades · el cráter empieza a abrirse con el cursor a esta distancia del borde
     profundidad: 1.8, // 0,3–2,5 · unidades desde la superficie · hasta dónde llega. 1,4 ≈ el centro
     firme: 0.65, // 0–1 · fracción de la profundidad abierta del todo; el resto se cierra de a poco
     cono: 0.3, // 0–1 · cuánto se angosta hacia adentro. 0 = túnel recto
@@ -96,6 +97,16 @@ export const cubo = {
     giro: 110, // 0–180 ° · giro de las piezas que se corren
     luz: 0.2, // 0–3 · cuánto se enciende el núcleo con el cursor encima
     suavizado: 0.09, // 0,01–1 · por cuadro · 1 = sigue al cursor sin retardo
+  },
+
+  vibracion: {
+    // Temblor de las piezas cuando el cursor se acerca al cubo armado. No hay en el celular ni quieto.
+    alcance: 3, // 0,5–6 · unidades desde el borde del cubo · desde dónde empieza a temblar
+    amplitud: 0.03, // 0–0,1 · unidades · cuánto se corre cada pieza con el cursor encima
+    giro: 4, // 0–15 ° · cuánto gira cada pieza con el cursor encima
+    frecuencia: 11, // 2–20 · temblores por segundo
+    lejos: 0.35, // 0–1 · cuánto tiemblan las piezas del lado opuesto al cursor. 1 = todas igual
+    suavizado: 0.08, // 0,01–1 · por cuadro · qué tan rápido sube y baja el temblor
   },
 
   chispas: {

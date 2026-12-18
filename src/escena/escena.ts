@@ -106,6 +106,7 @@ export class Escena {
   private readonly rayo = new Raycaster();
   private readonly puntero = new Vector2();
   private readonly inversa = new Matrix4();
+  private readonly origen = new Vector3();
   private readonly tangente = Math.tan((camara.fov * Math.PI) / 360);
 
   private ancho = 1;
@@ -338,6 +339,25 @@ export class Escena {
   }
 
   /** `segundos` mueve el grano: con el mismo valor queda quieto. */
+  /**
+   * Distancia entre el rayo del cursor y el centro del objeto, en coordenadas propias del objeto.
+   * `destino` recibe el punto del rayo más cercano a ese centro.
+   */
+  distanciaRayo(
+    x: number,
+    y: number,
+    ancho: number,
+    alto: number,
+    objeto: Object3D,
+    destino: Vector3,
+  ): number {
+    this.apuntar(x, y, ancho, alto);
+    this.inversa.copy(objeto.matrixWorld).invert();
+    this.rayo.ray.applyMatrix4(this.inversa);
+    this.rayo.ray.closestPointToPoint(this.origen, destino);
+    return destino.length();
+  }
+
   dibujar(segundos: number): void {
     this.post.dibujar(segundos);
   }
