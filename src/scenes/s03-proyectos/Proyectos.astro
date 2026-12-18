@@ -1,0 +1,196 @@
+---
+import Etiqueta from '../../components/Etiqueta.astro';
+
+/** Caudal: el primer proyecto. La página de proyecto espera la aprobación del Gate P. */
+const proyecto = {
+  enlace: '/proyectos/caudal',
+  imagen: '/proyectos/caudal/a01-miniatura.jpg',
+  imagenWebp: '/proyectos/caudal/a01-miniatura.webp',
+  video: '/proyectos/caudal/v01-loop.mp4',
+  videoCelular: '/proyectos/caudal/v01-loop-celular.mp4',
+};
+---
+
+{/* S03: el cubo se abre con el scroll y muestra la miniatura (escena/recorrido.ts e inicio.ts).
+    Los data-* le pasan los archivos al cubo, así viven en un solo lugar. */}
+<section
+  class="proyectos"
+  id="proyectos"
+  aria-labelledby="titulo-caudal"
+  data-escena="proyectos"
+  data-enlace={proyecto.enlace}
+  data-imagen={proyecto.imagen}
+  data-video={proyecto.video}
+  data-video-celular={proyecto.videoCelular}
+>
+  <div class="fijo">
+    {/* Miniatura en HTML: sin WebGL siempre visible; con movimiento reducido, entra con un fundido. */}
+    <div class="lugar-miniatura" aria-hidden="true">
+      <a class="miniatura-quieta" href={proyecto.enlace} tabindex="-1">
+        <picture>
+          <source srcset={proyecto.imagenWebp} type="image/webp" />
+          <img src={proyecto.imagen} alt="" width="1600" height="900" loading="lazy" decoding="async" />
+        </picture>
+      </a>
+      <noscript>
+        <img class="sin-js" src={proyecto.imagen} alt="" width="1600" height="900" loading="lazy" />
+      </noscript>
+    </div>
+    <div class="texto">
+      <Etiqueta texto="Proyecto 01 · Marca ficticia" data-revela />
+      <h2 id="titulo-caudal" data-revela>Caudal, <em>ríos que perdieron el rumbo</em></h2>
+      <p class="bajada" data-revela>
+        Clínica de flebología. Cómo hablar de várices con gente que llega con vergüenza o miedo, sin
+        asustar ni prometer.
+      </p>
+      <a class="enlace" href={proyecto.enlace} data-revela>
+        Ver el proyecto
+        <span class="solo-lector">: Caudal</span>
+      </a>
+    </div>
+  </div>
+</section>
+
+<style>
+  /* Con un solo proyecto, la escena dura 150vh. El contenido queda fijo mientras el cubo se abre. */
+  .proyectos {
+    min-height: 150vh;
+    pointer-events: none;
+  }
+
+  /* Celular: la miniatura arriba, el texto abajo, como en S01. */
+  .fijo {
+    position: sticky;
+    top: 0;
+    display: grid;
+    grid-template-columns: repeat(var(--columnas), 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    column-gap: var(--separacion-columnas);
+    height: 100svh;
+    padding: 24px var(--margen) 10svh;
+  }
+
+  .lugar-miniatura {
+    display: grid;
+    place-items: center;
+    grid-row: 1;
+    grid-column: 1 / -1;
+    min-height: 0;
+  }
+
+  .miniatura-quieta,
+  .sin-js {
+    display: block;
+    width: 100%;
+    max-width: 640px;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .sin-js {
+    opacity: 1;
+  }
+
+  .miniatura-quieta img,
+  .sin-js {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  /* Sin WebGL: la miniatura siempre, y se puede tocar para abrir el proyecto. */
+  :global(html[data-webgl='no']) .miniatura-quieta {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  /* Movimiento reducido: la apertura es un fundido entre el cubo y la miniatura. */
+  @media (prefers-reduced-motion: reduce) {
+    :global(html[data-movimiento='quieto']) .miniatura-quieta {
+      opacity: var(--fundido, 0);
+    }
+  }
+
+  .texto {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    grid-row: 2;
+    grid-column: 1 / -1;
+    pointer-events: auto;
+  }
+
+  h2 {
+    max-width: 14ch;
+    margin: 12px 0 16px;
+  }
+
+  .bajada {
+    max-width: 34em;
+    margin-bottom: 24px;
+    color: var(--texto-2);
+  }
+
+  /* Subrayado de 1 px. Al pasar el cursor se vuelve a dibujar de izquierda a derecha. */
+  .enlace {
+    position: relative;
+    padding-bottom: 4px;
+    color: var(--texto);
+    font-weight: 500;
+    text-decoration: none;
+  }
+
+  .enlace::after {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: 1px;
+    background: currentColor;
+    content: '';
+    transform-origin: left;
+  }
+
+  @media (hover: hover) {
+    .enlace:hover::after {
+      animation: subrayar var(--ui-enlace) var(--ui-curva);
+    }
+  }
+
+  :global(html[data-movimiento='quieto']) .enlace:hover::after {
+    animation: none;
+  }
+
+  @keyframes subrayar {
+    from {
+      transform: scaleX(0);
+    }
+  }
+
+  /* Computadora: texto en las columnas 1 a 6 y la miniatura en las 7 a 12. */
+  @media (min-width: 1024px) {
+    .fijo {
+      grid-template-rows: 1fr;
+      padding-block: 96px;
+    }
+
+    .lugar-miniatura {
+      grid-row: 1;
+      grid-column: 7 / -1;
+    }
+
+    .texto {
+      grid-row: 1;
+      grid-column: 1 / 7;
+      align-self: center;
+    }
+
+    h2 {
+      margin: 16px 0 24px;
+    }
+
+    .bajada {
+      margin-bottom: 32px;
+    }
+  }
+</style>

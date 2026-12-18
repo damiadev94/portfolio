@@ -10,6 +10,14 @@ export function estaQuieto(): boolean {
   return document.documentElement.dataset.movimiento === 'quieto';
 }
 
+/**
+ * Movimiento reducido del sistema, sin que la persona lo haya reanudado.
+ * Distinto de la pausa: con la pausa el cubo se sigue abriendo; acá la apertura es un fundido.
+ */
+export function esFundido(): boolean {
+  return consultaReducido.matches && estaQuieto();
+}
+
 function aplicar(quieto: boolean): void {
   const { dataset } = document.documentElement;
   dataset.movimiento = quieto ? 'quieto' : 'activo';

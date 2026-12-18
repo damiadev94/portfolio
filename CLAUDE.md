@@ -27,7 +27,8 @@ Astro estático · CSS propio con tokens en `src/styles/tokens.css` · Three.js 
 - `src/config/site.ts`: nombre, enlaces de WhatsApp, Instagram y LinkedIn
 - `src/styles/tokens.css`: colores, tipografía, grilla y curvas de `DESIGN-SPEC.md`
 - `src/config/controles.ts`: todos los valores que se ajustan a ojo (cubo, escena 3D e interfaz). Único lugar para esos números; llegan al CSS como variables `--ui-*` y `--fondo`. Nombres y rangos en `docs/CONTROLES.md`
-- `src/escena/`: el cubo. `cubo.ts` (malla, respiración, apertura) y `escena.ts` (renderer, luces, cámara). Leen sus valores de `controles.ts`. Un solo canvas fijo para todo el inicio
+- `src/escena/`: el cubo. `cubo.ts` (malla, respiración, apertura), `escena.ts` (renderer, luces, cámara), `miniatura.ts` (A01 y V01 en el centro), `nebulosa.ts` (brillo acento adentro), `inicio.ts` (loop, arrastre, cursor, pausa) y `recorrido.ts` (scroll de S02 y S03 con GSAP ScrollTrigger). Leen sus valores de `controles.ts`. Un solo canvas fijo para todo el inicio
+- `src/lib/`: `movimiento.ts` (pausa y movimiento reducido) y `revelar.ts` (texto que entra al llegar a pantalla)
 - `public/proyectos/caudal/`: miniatura A01 y loops V01
 - `prototipos/`: bocetos aprobados como referencia. No se importan desde `src/`
 - `src/scenes/sNN-nombre/`: una carpeta por escena
@@ -37,8 +38,8 @@ Astro estático · CSS propio con tokens en `src/styles/tokens.css` · Three.js 
 
 - Código, clases y documentos en español.
 - El texto va siempre en HTML. El canvas solo dibuja el cubo y la miniatura.
-- En computadora el texto ocupa las columnas 1 a 6 y el cubo las 7 a 12. Ninguna pieza tapa un texto.
-- Un solo color de acento. Sin degradados de color, vidrio ni neón. Radio 0 en la interfaz.
+- En computadora el texto ocupa las columnas 1 a 6 y el cubo las 7 a 12. Excepción: en S02 el texto va al centro (columnas 4 a 9) y el cubo abierto lo rodea. Ninguna pieza tapa un texto.
+- Un solo color de acento. Sin degradados de color, vidrio ni neón en la interfaz. Adentro del cubo, la nebulosa `acento` es la única luz que brilla. Radio 0 en la interfaz.
 - Cada escena con movimiento tiene versión quieta, versión sin WebGL y respeta el control “Pausar movimiento”.
 
 ## Contenido

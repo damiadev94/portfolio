@@ -17,81 +17,102 @@ const puntos = [
 ];
 ---
 
-<section class="enfoque" id="enfoque" aria-labelledby="titulo-enfoque" data-enfoque>
-  <div class="planteo">
-    <Etiqueta texto="01 / Enfoque" />
-    <h2 id="titulo-enfoque">Un sitio que se recorre, no que se hojea</h2>
-    <p class="parrafo">
-      La mayoría de las webs muestran todo junto. Yo armo un recorrido: cada pantalla dice una sola
-      cosa y el movimiento está para explicarla, no para adornarla.
-    </p>
+{/* S02: el cubo se abre, va al centro y rodea el texto (escena/recorrido.ts e inicio.ts).
+    La escena queda fija una pantalla mientras el cubo la rodea. */}
+<section class="enfoque" id="enfoque" aria-labelledby="titulo-enfoque" data-escena="enfoque">
+  <div class="fijo" data-fijo>
+    <div class="texto" data-texto-enfoque>
+      <Etiqueta texto="Enfoque" data-revela />
+      <h2 id="titulo-enfoque" data-revela>Un sitio que se recorre, <em>no que se hojea</em></h2>
+      <p class="bajada" data-revela>
+        La mayoría de las webs muestran todo junto. Yo armo un recorrido: cada pantalla dice una sola
+        cosa y el movimiento está para explicarla, no para adornarla.
+      </p>
+      <ul>
+        {
+          puntos.map(({ titulo, texto }) => (
+            <li data-revela>
+              <strong>{titulo}</strong> {texto}
+            </li>
+          ))
+        }
+      </ul>
+    </div>
   </div>
-  <ul data-lista>
-    {
-      puntos.map(({ titulo, texto }) => (
-        <li data-punto>
-          <h3>{titulo}</h3>
-          <p>{texto}</p>
-        </li>
-      ))
-    }
-  </ul>
 </section>
 
 <style>
+  /* Dos pantallas: una para llegar mientras el cubo se abre y una fija, rodeada. */
   .enfoque {
-    padding: 0 var(--margen-derecho) var(--espacio-secciones) var(--margen-izquierdo);
+    min-height: 200vh;
+    pointer-events: none;
   }
 
-  .planteo {
-    max-width: 44rem;
+  .fijo {
+    position: sticky;
+    top: 0;
+    display: grid;
+    grid-template-columns: repeat(var(--columnas), 1fr);
+    align-items: center;
+    column-gap: var(--separacion-columnas);
+    height: 100svh;
+    padding: 24px var(--margen);
+  }
+
+  .texto {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    grid-column: 1 / -1;
+    text-align: center;
+    pointer-events: auto;
   }
 
   h2 {
-    margin: 24px 0;
-    font-size: var(--tamano-h2);
-    line-height: 1.05;
-    letter-spacing: -0.01em;
+    max-width: 16ch;
+    margin: 12px 0 16px;
   }
 
-  .parrafo {
+  .bajada {
     max-width: 34em;
+    color: var(--texto-2);
   }
 
   ul {
     display: grid;
-    gap: 48px;
-    margin-top: 72px;
+    gap: 12px;
+    max-width: 34em;
+    margin-top: 28px;
   }
 
-  /* El ajuste alinea cada título con un punto de la columna. Lo calcula puntos-hero.ts. */
   li {
-    max-width: 28em;
-    transform: translateY(var(--ajuste, 0));
+    padding-top: 12px;
+    border-top: 1px solid color-mix(in srgb, var(--texto-2) 30%, transparent);
+    color: var(--texto-2);
   }
 
-  h3 {
-    margin-bottom: 8px;
-    font-size: 1.25rem;
-    font-weight: 600;
-    line-height: 1.2;
+  strong {
+    color: var(--texto);
+    font-weight: 500;
   }
 
+  /* Computadora: el texto al centro, en las columnas 4 a 9; las piezas lo rodean. */
   @media (min-width: 1024px) {
-    .enfoque {
-      display: grid;
-      grid-template-columns: calc(var(--eje) - var(--margen-izquierdo)) 1fr;
+    .texto {
+      grid-column: 4 / 10;
     }
 
-    .planteo {
-      padding-right: 96px;
+    h2 {
+      margin: 16px 0 24px;
     }
 
     ul {
-      gap: 72px;
-      align-content: start;
-      margin-top: 0;
-      padding-left: 36px;
+      gap: 16px;
+      margin-top: 40px;
+    }
+
+    li {
+      padding-top: 16px;
     }
   }
 </style>

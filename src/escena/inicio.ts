@@ -1,20 +1,34 @@
 /**
- * S01: el cubo respira, gira solo y se puede arrastrar.
- * Quieto (pausa o movimiento reducido): armado, sin respirar ni girar solo.
- * El arrastre sigue respondiendo y solo se dibuja mientras alguien lo mueve.
+ * El cubo del inicio: un solo canvas fijo para S01, S02 y S03.
+ * S01: armado a la derecha. Respira, gira solo, se arrastra y reacciona al cursor.
+ * S02: se abre, va al centro y rodea el texto. Respira más lento.
+ * S03: viaja hasta el lugar de la miniatura y la rodea.
+ * Quieto (pausa o movimiento reducido): armado, sin respirar ni girar solo. El arrastre y el
+ * recorrido siguen respondiendo, y solo se dibuja mientras algo cambia.
  */
-import { Cubo } from '../../escena/cubo';
-import { cubo } from '../../config/controles';
-import { Escena, type Zona } from '../../escena/escena';
-import { alCambiarMovimiento, estaQuieto } from '../../lib/movimiento';
+import { Box3, Vector3 } from 'three';
+import { Cubo, type Hueco, type Recorte } from './cubo';
+import { Miniatura } from './miniatura';
+import { Nebulosa } from './nebulosa';
+import { cubo } from '../config/controles';
+import { Escena, type Zona } from './escena';
+import { alCambiarMovimiento, esFundido, estaQuieto } from '../lib/movimiento';
 
-const { piezas, arrastre, entrada } = cubo;
+const { piezas, arrastre, entrada, respiracion, apertura, cursor, enfoque } = cubo;
 /** Mismo corte que la grilla de 12 columnas en tokens.css. */
 const CONSULTA_COMPUTADORA = '(min-width: 1024px)';
+const CONSULTA_CURSOR = '(hover: hover) and (pointer: fine)';
 const MS_POR_CUADRO = 16;
 const DT_MAXIMO_MS = 40;
 /** Debajo de esta velocidad, en radianes por cuadro, la inercia se da por terminada. */
 const VELOCIDAD_MINIMA = 0.00002;
+/** Diferencias que ya no se notan: el cambio se da por terminado y el loop puede frenar. */
+const DIFERENCIA_MINIMA = 0.001;
+/** Píxeles que puede moverse el puntero para que cuente como clic y no como arrastre. */
+const TOLERANCIA_CLIC = 6;
+/** La caja que detecta el cursor es un poco más grande que el cubo. */
+const MARGEN_CAJA_CURSOR = 1.15;
+const PROPORCION_MINIATURA = 9 / 16;
 
 // controles.ts usa grados y segundos; acá se pasa a radianes por cuadro de 16 ms.
 const RADIANES = Math.PI / 180;
@@ -26,6 +40,39 @@ const SENSIBILIDAD = arrastre.sensibilidad * RADIANES;
 const MOUSE_X = arrastre.mouse.x * RADIANES;
 const MOUSE_Y = arrastre.mouse.y * RADIANES;
 const DURACION_ENTRADA_MS = entrada.duration * 1000;
+const CAMBIO_RITMO_MS = respiracion.cambioRitmo * 1000;
+
+export interface OpcionesInicio {
+  /** A01 y V01 del proyecto que muestra S03. */
+  imagen: string;
+  video: string;
+  videoCelular: string;
+  /** Página del proyecto: la abre el clic en la miniatura. */
+  enlace: string;
+  /** Texto de S02 que las piezas rodean. Se mide cuando está fijo en pantalla. */
+  textoEnfoque: HTMLElement | null;
+}
+
+/** Lo que maneja el scroll. Todo de 0 a 1, ya suavizado. */
+export interface Recorrido {
+  /** 0 armado, 1 abierto. */
+  apertura: number;
+  /** 0 en su zona, 1 en el centro de la pantalla (S02). */
+  centrado: number;
+  /** 0 rodea el texto de S02, 1 rodea la miniatura de S03. */
+  pasaje: number;
+  /** Píxeles que el texto de S02 está corrido de su lugar fijo (positivo, más abajo). */
+  desplazamiento: number;
+}
+
+export interface CuboInicio {
+  fijarRecorrido(recorrido: Recorrido): void;
+  /** 1 normal, menos de 1 más lento. Lo maneja S02. */
+  fijarRitmo(valor: number): void;
+  /** Empieza a bajar V01. Se llama al acercarse a S03. */
+  cargarVideo(): void;
+  soltar(): void;
+}
 
 function marcarSinWebgl(motivo: unknown): void {
   document.documentElement.dataset.webgl = 'no';
@@ -38,35 +85,94 @@ function medirZona(lugar: HTMLElement): Zona {
   return { x: rect.left, y: rect.top + window.scrollY, ancho: rect.width, alto: rect.height };
 }
 
-/** Devuelve la función que suelta todo. */
-export function iniciarCuboHero(): () => void {
+/** Rectángulo del texto de S02 con su escena fija arriba de todo, en píxeles de la pantalla. */
+function medirTexto(texto: HTMLElement): Zona {
+  const fijo = texto.closest<HTMLElement>('[data-fijo]') ?? texto;
+  const rectTexto = texto.getBoundingClientRect();
+  const rectFijo = fijo.getBoundingClientRect();
+  return {
+    x: rectTexto.left,
+    y: rectTexto.top - rectFijo.top,
+    ancho: rectTexto.width,
+    alto: rectTexto.height,
+  };
+}
+
+/** Contador de cuadros por segundo, solo con ?fps en la dirección. Para medir en equipos reales. */
+function crearContador(): ((ahora: number) => void) | null {
+  if (!new URLSearchParams(window.location.search).has('fps')) return null;
+  const cartel = document.createElement('output');
+  cartel.style.cssText =
+    'position:fixed;top:0;right:0;z-index:20;padding:4px 8px;background:var(--fondo);color:var(--texto-2);font:12px monospace';
+  document.body.append(cartel);
+  let cuadros = 0;
+  let desde = 0;
+  return (ahora) => {
+    cuadros++;
+    if (desde === 0) desde = ahora;
+    if (ahora - desde >= 1000) {
+      cartel.textContent = `${cuadros} cuadros/s`;
+      cuadros = 0;
+      desde = ahora;
+    }
+  };
+}
+
+const interpolar = (desde: number, hasta: number, t: number): number => desde + (hasta - desde) * t;
+
+/** Devuelve null si no hay WebGL: la página queda con A02 y A01 en HTML. */
+export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
   const canvas = document.querySelector<HTMLCanvasElement>('[data-cubo]');
   const lugar = document.querySelector<HTMLElement>('[data-lugar-cubo]');
   if (!canvas || !lugar) {
     marcarSinWebgl(new Error('Falta [data-cubo] o [data-lugar-cubo] en la página'));
-    return () => {};
+    return null;
   }
-  if (document.documentElement.dataset.webgl === 'no') return () => {};
+  if (document.documentElement.dataset.webgl === 'no') return null;
 
   const esComputadora = window.matchMedia(CONSULTA_COMPUTADORA).matches;
+  const conCursor = window.matchMedia(CONSULTA_CURSOR).matches;
   let escena: Escena;
-  let cubo: Cubo;
+  let cuboMalla: Cubo;
+  let miniatura: Miniatura;
+  let nebulosa: Nebulosa;
   try {
-    escena = new Escena(canvas);
-    cubo = new Cubo(
+    escena = new Escena(canvas, esComputadora);
+    cuboMalla = new Cubo(
       esComputadora ? piezas.cantidad.computadora : piezas.cantidad.celular,
       esComputadora ? piezas.segmentosBisel.computadora : piezas.segmentosBisel.celular,
+      esComputadora,
     );
-    escena.agregar(cubo.grupo);
+    miniatura = new Miniatura(
+      opciones.imagen,
+      esComputadora ? opciones.video : opciones.videoCelular,
+      () => pedirCuadro(),
+    );
+    nebulosa = new Nebulosa();
+    escena.agregar(cuboMalla.grupo);
+    escena.agregar(nebulosa.grupo);
+    escena.agregar(miniatura.malla);
   } catch (error) {
     marcarSinWebgl(error);
-    return () => {};
+    return null;
   }
+  const escalaMiniatura = esComputadora ? 1 : apertura.miniatura.escalaCelular;
+  const mitadCaja = (piezas.lado / 2) * MARGEN_CAJA_CURSOR;
+  const cajaCursor = new Box3(
+    new Vector3(-mitadCaja, -mitadCaja, -mitadCaja),
+    new Vector3(mitadCaja, mitadCaja, mitadCaja),
+  );
+  const contarCuadro = crearContador();
 
   // La entrada se ve una vez por visita, igual que la del texto.
   const conEntrada = document.documentElement.dataset.entrada !== undefined && !estaQuieto();
   let inicioEntrada = -1;
   let segundos = 0;
+  let ritmo = 1;
+  let ritmoObjetivo = 1;
+  let recorrido: Recorrido = { apertura: 0, centrado: 0, pasaje: 0, desplazamiento: 0 };
+  let zona: Zona = medirZona(lugar);
+  let texto: Zona | null = null;
   let inclinacion = INCLINACION_INICIAL;
   let rotacion = ROTACION_INICIAL;
   let velocidadInclinacion = 0;
@@ -75,20 +181,95 @@ export function iniciarCuboHero(): () => void {
   let mouseY = 0;
   let objetivoMouseX = 0;
   let objetivoMouseY = 0;
-  let puntero: { id: number; x: number; y: number; esTactil: boolean } | null = null;
+  let puntero: {
+    id: number;
+    x: number;
+    y: number;
+    inicioX: number;
+    inicioY: number;
+    esTactil: boolean;
+  } | null = null;
+  let sobreMiniatura = false;
+  // Reacción al cursor: dónde está sobre el cubo y cuánta fuerza tiene.
+  const cursorObjetivo = new Vector3();
+  const cursorSuave = new Vector3();
+  let sobreCubo = false;
+  let fuerzaCursor = 0;
   let pendienteX = 0;
   let pendienteY = 0;
   let cuadro = 0;
   let anterior = 0;
 
+  const estadoCubo = {
+    segundos: 0,
+    entrada: 1,
+    apertura: 0,
+    recorte: null as Recorte | null,
+    hueco: null as Hueco | null,
+    cursor: cursorSuave,
+    fuerzaCursor: 0,
+    profundidad: 1,
+  };
+  const recorte: Recorte = { eje: esComputadora ? 'x' : 'y', limite: 0, peso: 0 };
+  const hueco: Hueco = { x: 0, y: 0, mitadAncho: 1, mitadAlto: 1 };
+
   const encuadrar = (): void => {
-    escena.encuadrar(canvas.clientWidth, canvas.clientHeight, medirZona(lugar));
+    zona = medirZona(lugar);
+    texto = opciones.textoEnfoque ? medirTexto(opciones.textoEnfoque) : null;
+    escena.encuadrar(canvas.clientWidth, canvas.clientHeight, zona);
     pedirCuadro();
+  };
+
+  /**
+   * Hueco y recorte para este cuadro, en unidades de escena desde el centro del cubo.
+   * El hueco viaja del texto de S02 a la miniatura de S03; el recorte protege el texto de
+   * S01 y S03, que están al costado, y se apaga cuando el cubo está al centro.
+   */
+  const ubicarEnPantalla = (abierta: number): void => {
+    const escala = escena.unidadesPorPixel;
+    const centroX = escena.centroCuboX;
+    const centroY = escena.centroCuboY;
+    const margen = enfoque.margen;
+
+    // Texto de S02: de su lugar fijo, corrido por el scroll mientras entra o sale.
+    let textoX = 0;
+    let textoY = 0;
+    let textoMitadAncho = 0;
+    let textoMitadAlto = 0;
+    if (texto) {
+      textoX = (texto.x + texto.ancho / 2 - centroX) * escala;
+      textoY = -(texto.y + texto.alto / 2 + recorrido.desplazamiento - centroY) * escala;
+      textoMitadAncho = (texto.ancho / 2 + margen) * escala;
+      textoMitadAlto = (texto.alto / 2 + margen) * escala;
+    }
+    // Miniatura de S03: en el centro del cubo.
+    const miniaturaMitadAncho = (apertura.miniatura.ancho / 2) * escalaMiniatura + apertura.margenMiniatura;
+    const miniaturaMitadAlto =
+      (apertura.miniatura.ancho / 2) * PROPORCION_MINIATURA * escalaMiniatura + apertura.margenMiniatura;
+
+    const t = texto ? recorrido.pasaje : 1;
+    hueco.x = interpolar(textoX, 0, t);
+    hueco.y = interpolar(textoY, 0, t);
+    hueco.mitadAncho = interpolar(textoMitadAncho, miniaturaMitadAncho, t);
+    hueco.mitadAlto = interpolar(textoMitadAlto, miniaturaMitadAlto, t);
+    estadoCubo.hueco = abierta > 0 ? hueco : null;
+
+    // Computadora: el texto está a la izquierda de la zona. Celular: abajo.
+    recorte.limite = esComputadora
+      ? (zona.x - centroX) * escala + apertura.margenTexto
+      : -(zona.y + zona.alto - centroY) * escala + apertura.margenTexto;
+    // Se enciende rápido al dejar el centro: protege el texto de S01 y S03 que entra o sale.
+    recorte.peso = Math.min(1, (1 - recorrido.centrado) * apertura.recorteRapido);
+    estadoCubo.recorte = recorte;
   };
 
   const avanzar = (dtMs: number, quieto: boolean): void => {
     const pasos = dtMs / MS_POR_CUADRO;
-    if (!quieto) segundos += dtMs / 1000;
+    if (!quieto) {
+      // El ritmo cambia de a poco: la respiración se frena sin saltos.
+      ritmo += (ritmoObjetivo - ritmo) * (1 - Math.exp(-dtMs / CAMBIO_RITMO_MS));
+      segundos += (dtMs / 1000) * ritmo;
+    }
 
     if (puntero) {
       // Gira lo arrastrado y guarda la velocidad para la inercia al soltar.
@@ -111,13 +292,19 @@ export function iniciarCuboHero(): () => void {
     }
     inclinacion = Math.max(-INCLINACION_MAXIMA, Math.min(INCLINACION_MAXIMA, inclinacion));
 
-    // Quieto, la inclinación del mouse queda donde estaba.
+    // Quieto, la inclinación del mouse queda donde estaba y el cubo no reacciona al cursor.
+    const suavizado = Math.min(1, arrastre.mouse.suavizado * pasos);
+    const suavizadoCursor = Math.min(1, cursor.suavizado * pasos);
     if (!quieto) {
-      const suavizado = Math.min(1, arrastre.mouse.suavizado * pasos);
       mouseX += (objetivoMouseX - mouseX) * suavizado;
       mouseY += (objetivoMouseY - mouseY) * suavizado;
+      cursorSuave.lerp(cursorObjetivo, suavizadoCursor);
     }
-    cubo.grupo.rotation.set(
+    const fuerzaObjetivo = sobreCubo && !quieto && !puntero ? 1 : 0;
+    fuerzaCursor += (fuerzaObjetivo - fuerzaCursor) * suavizadoCursor;
+    if (Math.abs(fuerzaObjetivo - fuerzaCursor) < DIFERENCIA_MINIMA) fuerzaCursor = fuerzaObjetivo;
+
+    cuboMalla.grupo.rotation.set(
       inclinacion + mouseY * MOUSE_Y,
       rotacion + mouseX * MOUSE_X,
       0,
@@ -130,21 +317,52 @@ export function iniciarCuboHero(): () => void {
     return Math.min(1, (ahora - inicioEntrada) / DURACION_ENTRADA_MS);
   };
 
+  const actualizarVideo = (quieto: boolean, pasaje: number): void => {
+    // Con cursor, V01 avanza mientras está encima. Con el dedo no hay "encima": corre solo.
+    const abierta = pasaje > apertura.miniatura.videoDesde;
+    miniatura.reproducir(abierta && !quieto && (sobreMiniatura || !conCursor));
+  };
+
   const dibujarCuadro = (ahora: number): void => {
     cuadro = 0;
+    contarCuadro?.(ahora);
     const dtMs = anterior > 0 ? Math.min(DT_MAXIMO_MS, ahora - anterior) : MS_POR_CUADRO;
     anterior = ahora;
     const quieto = estaQuieto();
+    // Con movimiento reducido el cubo no se abre ni viaja: el CSS lo funde con A01.
+    const fundido = esFundido();
+    const abierta = fundido ? 0 : recorrido.apertura;
+    const pasaje = fundido ? 0 : recorrido.pasaje;
 
     avanzar(dtMs, quieto);
-    const progreso = quieto ? 1 : progresoEntrada(ahora);
-    cubo.actualizar(segundos, progreso);
+    escena.centrar(fundido ? 0 : recorrido.centrado);
+    ubicarEnPantalla(abierta);
+    estadoCubo.segundos = segundos;
+    estadoCubo.entrada = quieto ? 1 : progresoEntrada(ahora);
+    estadoCubo.apertura = abierta;
+    estadoCubo.fuerzaCursor = fuerzaCursor;
+    estadoCubo.profundidad = escena.distanciaCamara;
+    cuboMalla.actualizar(estadoCubo);
+
+    nebulosa.actualizar(segundos, abierta, abierta * pasaje, escena.orientacionCamara);
+    escena.mirarCamara(miniatura.malla);
+    miniatura.actualizar(pasaje, escalaMiniatura);
+    escena.iluminarNucleo(abierta, fuerzaCursor * cursor.luz);
+    actualizarVideo(quieto, pasaje);
     escena.dibujar();
 
     const conInercia =
       Math.abs(velocidadRotacion) > VELOCIDAD_MINIMA ||
       Math.abs(velocidadInclinacion) > VELOCIDAD_MINIMA;
-    const sigue = !quieto || puntero !== null || conInercia;
+    const cambiandoRitmo = Math.abs(ritmoObjetivo - ritmo) > DIFERENCIA_MINIMA;
+    const reaccionando = fuerzaCursor > 0 && fuerzaCursor < 1;
+    const sigue =
+      !quieto ||
+      puntero !== null ||
+      conInercia ||
+      cambiandoRitmo ||
+      reaccionando ||
+      miniatura.reproduciendo;
     if (sigue && !document.hidden) cuadro = requestAnimationFrame(dibujarCuadro);
     else anterior = 0;
   };
@@ -153,12 +371,30 @@ export function iniciarCuboHero(): () => void {
     if (cuadro === 0 && !document.hidden) cuadro = requestAnimationFrame(dibujarCuadro);
   }
 
+  const enCanvas = (evento: PointerEvent): { x: number; y: number; ancho: number; alto: number } => {
+    const rect = canvas.getBoundingClientRect();
+    return { x: evento.clientX - rect.left, y: evento.clientY - rect.top, ancho: rect.width, alto: rect.height };
+  };
+
+  const tocaMiniatura = (evento: PointerEvent): boolean => {
+    if (!miniatura.activa) return false;
+    const { x, y, ancho, alto } = enCanvas(evento);
+    return escena.toca(x, y, ancho, alto, miniatura.malla);
+  };
+
+  const tocaCubo = (evento: PointerEvent): boolean => {
+    const { x, y, ancho, alto } = enCanvas(evento);
+    return escena.tocaCaja(x, y, ancho, alto, cuboMalla.grupo, cajaCursor, cursorObjetivo);
+  };
+
   const alApretar = (evento: PointerEvent): void => {
     if (!evento.isPrimary) return;
     puntero = {
       id: evento.pointerId,
       x: evento.clientX,
       y: evento.clientY,
+      inicioX: evento.clientX,
+      inicioY: evento.clientY,
       esTactil: evento.pointerType === 'touch',
     };
     canvas.setPointerCapture(evento.pointerId);
@@ -170,6 +406,19 @@ export function iniciarCuboHero(): () => void {
       objetivoMouseX = (evento.clientX / window.innerWidth) * 2 - 1;
       objetivoMouseY = (evento.clientY / window.innerHeight) * 2 - 1;
       if (!estaQuieto()) pedirCuadro();
+
+      const sobreCanvas = !puntero && evento.target === canvas;
+      const encima = sobreCanvas && tocaMiniatura(evento);
+      if (encima !== sobreMiniatura) {
+        sobreMiniatura = encima;
+        canvas.classList.toggle('sobre-enlace', encima);
+        pedirCuadro();
+      }
+      // El cubo armado reacciona al cursor. Al empezar a tocarlo, el punto salta sin suavizar.
+      const antes = sobreCubo;
+      sobreCubo = sobreCanvas && recorrido.apertura < 1 && tocaCubo(evento);
+      if (sobreCubo && !antes && fuerzaCursor === 0) cursorSuave.copy(cursorObjetivo);
+      if (sobreCubo !== antes || sobreCubo) pedirCuadro();
     }
     if (!puntero || evento.pointerId !== puntero.id) return;
     pendienteX += evento.clientX - puntero.x;
@@ -180,10 +429,21 @@ export function iniciarCuboHero(): () => void {
     pedirCuadro();
   };
 
+  const alSalir = (): void => {
+    if (!sobreCubo) return;
+    sobreCubo = false;
+    pedirCuadro();
+  };
+
   const alSoltar = (evento: PointerEvent): void => {
     if (!puntero || evento.pointerId !== puntero.id) return;
+    const movido = Math.hypot(evento.clientX - puntero.inicioX, evento.clientY - puntero.inicioY);
     puntero = null;
     pedirCuadro();
+    // Un clic (no un arrastre) sobre la miniatura abre el proyecto.
+    if (evento.type === 'pointerup' && movido < TOLERANCIA_CLIC && tocaMiniatura(evento)) {
+      window.location.assign(opciones.enlace);
+    }
   };
 
   const alCambiarVisibilidad = (): void => {
@@ -191,6 +451,7 @@ export function iniciarCuboHero(): () => void {
       cancelAnimationFrame(cuadro);
       cuadro = 0;
       anterior = 0;
+      miniatura.reproducir(false);
     } else {
       pedirCuadro();
     }
@@ -200,18 +461,21 @@ export function iniciarCuboHero(): () => void {
     evento.preventDefault();
     cancelAnimationFrame(cuadro);
     cuadro = 0;
+    miniatura.reproducir(false);
     marcarSinWebgl(new Error('Se perdió el contexto WebGL'));
   };
 
   const observadorTamano = new ResizeObserver(encuadrar);
   observadorTamano.observe(canvas);
   observadorTamano.observe(lugar);
+  if (opciones.textoEnfoque) observadorTamano.observe(opciones.textoEnfoque);
   // El lugar del cubo depende del alto del texto: se mide de nuevo con las fuentes cargadas.
   document.fonts.ready.then(encuadrar, (error: unknown) => {
     console.warn('No se pudo esperar la carga de las fuentes', error);
   });
 
   canvas.addEventListener('pointerdown', alApretar);
+  canvas.addEventListener('pointerleave', alSalir);
   window.addEventListener('pointermove', alMover);
   window.addEventListener('pointerup', alSoltar);
   window.addEventListener('pointercancel', alSoltar);
@@ -224,17 +488,33 @@ export function iniciarCuboHero(): () => void {
 
   encuadrar();
 
-  return () => {
-    cancelAnimationFrame(cuadro);
-    observadorTamano.disconnect();
-    canvas.removeEventListener('pointerdown', alApretar);
-    window.removeEventListener('pointermove', alMover);
-    window.removeEventListener('pointerup', alSoltar);
-    window.removeEventListener('pointercancel', alSoltar);
-    document.removeEventListener('visibilitychange', alCambiarVisibilidad);
-    canvas.removeEventListener('webglcontextlost', alPerderContexto);
-    dejarDeEscucharMovimiento();
-    cubo.soltar();
-    escena.soltar();
+  return {
+    fijarRecorrido(valor) {
+      recorrido = valor;
+      pedirCuadro();
+    },
+    fijarRitmo(valor) {
+      ritmoObjetivo = valor;
+      pedirCuadro();
+    },
+    cargarVideo() {
+      miniatura.cargarVideo();
+    },
+    soltar() {
+      cancelAnimationFrame(cuadro);
+      observadorTamano.disconnect();
+      canvas.removeEventListener('pointerdown', alApretar);
+      canvas.removeEventListener('pointerleave', alSalir);
+      window.removeEventListener('pointermove', alMover);
+      window.removeEventListener('pointerup', alSoltar);
+      window.removeEventListener('pointercancel', alSoltar);
+      document.removeEventListener('visibilitychange', alCambiarVisibilidad);
+      canvas.removeEventListener('webglcontextlost', alPerderContexto);
+      dejarDeEscucharMovimiento();
+      miniatura.soltar();
+      nebulosa.soltar();
+      cuboMalla.soltar();
+      escena.soltar();
+    },
   };
 }

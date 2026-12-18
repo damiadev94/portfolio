@@ -82,3 +82,17 @@ html[data-movimiento='quieto'] [data-entra] {
     transform: translateY(var(--ui-entrada-y));
   }
 }
+
+/* Texto de S02 y S03: entra al llegar a pantalla, de a un punto. Lo marca lib/revelar.ts.
+   --orden-revela escalona los que llegan juntos. */
+html[data-revelar][data-movimiento='activo'] [data-revela]:not(.revelado) {
+  opacity: 0;
+  transform: translateY(var(--ui-entrada-y));
+}
+
+html[data-revelar][data-movimiento='activo'] [data-revela] {
+  transition:
+    opacity var(--ui-revelar) var(--ui-curva),
+    transform var(--ui-revelar) var(--ui-curva);
+  transition-delay: calc(var(--orden-revela, 0) * var(--ui-revelar-stagger));
+}

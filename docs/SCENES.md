@@ -1,7 +1,7 @@
 # Escenas: Damian Larocca
 
 **Estado:** aprobado como base, se ajusta en el Gate P · **Gate B2:** 2026-12-17 (segunda versión, concepto “Cubo”)
-**Arco:** un cubo entero → se abre y muestra lo que tiene adentro → se vuelve a armar, pieza por pieza, junto al contacto.
+**Arco:** un cubo entero → se abre, rodea la idea y muestra lo que tiene adentro → se vuelve a armar, pieza por pieza, junto al contacto.
 **Picos:** S01 y S03. S05, más suave.
 
 ## Páginas
@@ -17,9 +17,9 @@ Un solo canvas fijo detrás de todo el inicio. El cubo es el mismo objeto en tod
 
 | ID | Escena | Ritmo | Qué hace el cubo | Técnica |
 |---|---|---|---|---|
-| S01 | Hero | Pico | Respira y se puede arrastrar | Three.js |
-| S02 | Enfoque | Calma | Sigue respirando, más lento | Three.js |
-| S03 | Proyectos | Pico | Se abre y muestra la miniatura de cada proyecto | Three.js + video + GSAP ScrollTrigger |
+| S01 | Hero | Pico | Respira, se puede arrastrar y reacciona al cursor | Three.js |
+| S02 | Enfoque | Calma | Se abre, va al centro y rodea el texto. Respira más lento | Three.js + GSAP ScrollTrigger |
+| S03 | Proyectos | Pico | Viaja abierto hasta la miniatura de cada proyecto y la rodea, con la nebulosa detrás | Three.js + video + GSAP ScrollTrigger |
 | S04 | Cómo trabajo | Calma | Se vuelve a armar por capas, una por paso | Three.js + GSAP ScrollTrigger |
 | S05 | Contacto | Pico suave | Armado entero, núcleo encendido | Three.js |
 
@@ -39,7 +39,7 @@ Un solo canvas fijo detrás de todo el inicio. El cubo es el mismo objeto en tod
 | Qué entiende la visita | Quién es, qué hace y cómo contactarlo, sin bajar |
 | Entrada, 0 a 1,2 s | Las piezas aparecen desde el centro hacia afuera, achicadas, y crecen hasta formar el cubo. Empieza a respirar |
 | Entrada, 0,4 a 1,2 s | Entran la etiqueta, el titular y el texto, de a una línea |
-| Cursor | Arrastrar gira el cubo con inercia. Sin arrastre, mover el mouse lo inclina un poco |
+| Cursor | Arrastrar gira el cubo con inercia. Sin arrastre, mover el mouse lo inclina un poco. Sobre el cubo, las piezas cercanas salen un poco y crecen, y el núcleo se enciende apenas |
 | Dedo | Arrastrar en horizontal gira el cubo. El scroll vertical queda libre |
 | Si nadie lo usa | Gira solo, muy lento, y respira |
 | Scroll | El texto sube normal. El cubo queda fijo en su lugar |
@@ -61,8 +61,9 @@ Un solo canvas fijo detrás de todo el inicio. El cubo es el mismo objeto en tod
 > **Imágenes propias.** Dirijo y produzco las imágenes y los videos de cada escena.
 > **Código liviano.** Uso la técnica más simple que logre la escena, para que cargue rápido en un celular.
 
-- **Cubo:** respira más lento. Nada más.
-- **Texto:** entra de a un punto al llegar a pantalla.
+- **Cubo:** al llegar, se abre y viaja al centro de la pantalla con una curva suave. Sus piezas rodean el texto sin taparlo. Respira más lento. Adentro, la nebulosa queda tenue para no restarle contraste al texto. (Cambio del 2026-12-18; antes solo respiraba más lento.)
+- **Texto:** al centro, en las columnas 4 a 9. Entra de a un punto al llegar a pantalla. La escena queda fija una pantalla.
+- **Versión quieta:** el cubo se funde y queda solo el texto.
 - **Ancla:** `#enfoque`
 
 ## S03. Proyectos
@@ -75,7 +76,7 @@ Un solo canvas fijo detrás de todo el inicio. El cubo es el mismo objeto en tod
 | Campo | Contenido |
 |---|---|
 | Qué entiende la visita | Un caso de su trabajo, aclarado como ficticio |
-| Scroll | Al entrar la escena, el cubo se abre: las piezas se separan, el núcleo desaparece y aparece la miniatura. Al salir, se cierra. Con más proyectos, se cierra y se vuelve a abrir en cada uno |
+| Scroll | El cubo llega abierto desde S02 y viaja, con ease-in-out, hasta el lugar de la miniatura. Las piezas la rodean, la nebulosa brilla detrás y la miniatura aparece en el centro. Al salir, se vuelve a armar. Con más proyectos, viaja de una miniatura a la otra |
 | Cursor | Sobre la miniatura, el loop V01 avanza. Clic en la miniatura abre la página del proyecto |
 | Dedo | Tocar la miniatura abre el proyecto |
 | Con un solo proyecto | Una apertura. La escena dura 150vh |

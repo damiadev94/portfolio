@@ -4,28 +4,113 @@
  * Referencia visual: prototipos/cubo.html.
  */
 import {
+  CanvasTexture,
   Color,
   DynamicDrawUsage,
+  Euler,
   Group,
   InstancedMesh,
   Matrix4,
+  MeshPhysicalMaterial,
   MeshStandardMaterial,
+  NoColorSpace,
   Quaternion,
+  RepeatWrapping,
   Vector3,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { cubo as controlesCubo } from '../config/controles';
 
-const { piezas, material, nucleo, respiracion, entrada } = controlesCubo;
+const { piezas, material, nucleo, respiracion, entrada, apertura, cursor, enfoque } = controlesCubo;
 const VUELTA = Math.PI * 2;
+const RADIANES = Math.PI / 180;
+const GIRO_X = apertura.giro[0] * RADIANES;
+const GIRO_Y = apertura.giro[1] * RADIANES;
+const [DISTANCIA_MIN, DISTANCIA_MAX] = apertura.distancia;
+/** Lado de la textura de cepillado, en píxeles. Se repite en cada cara. */
+const LADO_CEPILLADO = 256;
+const LINEAS_CEPILLADO = 420;
+/** Debajo de este radio la pieza está en el centro del hueco y no tiene dirección propia. */
+const RADIO_MINIMO = 1e-4;
+/** Tope de la corrección de perspectiva para piezas que pasan muy cerca de la cámara. */
+const PROFUNDIDAD_MINIMA = 0.5;
 
 /** Suave al llegar, sin rebote. */
 function salidaCubica(valor: number): number {
   return 1 - (1 - valor) ** 3;
 }
 
+/** Arranca y llega con velocidad cero: la apertura no tiene tirones. */
+function suavizar(valor: number): number {
+  return valor * valor * valor * (valor * (valor * 6 - 15) + 10);
+}
+
 function limitar(valor: number, minimo: number, maximo: number): number {
   return Math.min(maximo, Math.max(minimo, valor));
+}
+
+/**
+ * Rugosidad de metal cepillado: líneas horizontales finas, generadas en el navegador.
+ * Blanco es la rugosidad del material; cada línea la baja un poco.
+ */
+function crearCepillado(): CanvasTexture {
+  const lienzo = document.createElement('canvas');
+  lienzo.width = LADO_CEPILLADO;
+  lienzo.height = LADO_CEPILLADO;
+  const contexto = lienzo.getContext('2d');
+  if (!contexto) throw new Error('No se pudo crear el lienzo del cepillado');
+  contexto.fillStyle = '#fff';
+  contexto.fillRect(0, 0, LADO_CEPILLADO, LADO_CEPILLADO);
+  for (let linea = 0; linea < LINEAS_CEPILLADO; linea++) {
+    const gris = Math.round(255 * (1 - Math.random() * material.cepillado));
+    contexto.fillStyle = `rgb(${gris},${gris},${gris})`;
+    const largo = LADO_CEPILLADO * (0.3 + Math.random() * 0.7);
+    contexto.fillRect(Math.random() * LADO_CEPILLADO, Math.random() * LADO_CEPILLADO, largo, 1);
+  }
+  const textura = new CanvasTexture(lienzo);
+  textura.colorSpace = NoColorSpace;
+  textura.wrapS = RepeatWrapping;
+  textura.wrapT = RepeatWrapping;
+  return textura;
+}
+
+/**
+ * Lado del texto durante la apertura: las piezas que irían hacia ese lado se achican.
+ * `eje` 'x' esconde lo que queda a la izquierda de `limite`; 'y', lo que queda abajo.
+ * `limite` va en unidades de escena, medido desde el centro del cubo. `peso` de 0 a 1.
+ */
+export interface Recorte {
+  eje: 'x' | 'y';
+  limite: number;
+  peso: number;
+}
+
+/**
+ * Hueco que las piezas rodean sin entrar: un rectángulo redondeado en el plano de la pantalla,
+ * en unidades de escena, medido desde el centro del cubo.
+ */
+export interface Hueco {
+  x: number;
+  y: number;
+  mitadAncho: number;
+  mitadAlto: number;
+}
+
+export interface EstadoCubo {
+  /** Tiempo de la respiración. Quieto, deja de avanzar. */
+  segundos: number;
+  /** De 0 a 1: las piezas crecen desde el centro. 1 es el cubo armado. */
+  entrada: number;
+  /** De 0 a 1: las piezas se separan, giran y el núcleo desaparece. */
+  apertura: number;
+  recorte: Recorte | null;
+  hueco: Hueco | null;
+  /** Punto del cursor en coordenadas del cubo. */
+  cursor: Vector3;
+  /** De 0 a 1: 0 sin cursor encima. */
+  fuerzaCursor: number;
+  /** Distancia de la cámara al centro del cubo: corrige la perspectiva del hueco y el recorte. */
+  profundidad: number;
 }
 
 export class Cubo {
@@ -35,6 +120,7 @@ export class Cubo {
   private readonly malla: InstancedMesh;
   private readonly geometria: RoundedBoxGeometry;
   private readonly material: MeshStandardMaterial;
+  private readonly cepillado: CanvasTexture;
   private readonly cantidad: number;
   /** Posiciones de reposo, de a tres valores por pieza. */
   private readonly posiciones: Float32Array;
@@ -44,11 +130,15 @@ export class Cubo {
   private readonly distanciaMaxima: number;
 
   private readonly matriz = new Matrix4();
+  private readonly inversa = new Matrix4();
   private readonly rotacionNula = new Quaternion();
+  private readonly rotacion = new Quaternion();
+  private readonly giro = new Euler();
+  private readonly enMundo = new Vector3();
   private readonly posicion = new Vector3();
   private readonly escala = new Vector3();
 
-  constructor(porLado: number, segmentosBisel: number) {
+  constructor(porLado: number, segmentosBisel: number, conMaterialFisico: boolean) {
     this.cantidad = porLado ** 3;
     const separacion = piezas.lado / (porLado - 1);
     const tamano = separacion * piezas.tamano;
@@ -61,12 +151,22 @@ export class Cubo {
       segmentosBisel,
       tamano * piezas.bisel,
     );
-    this.material = new MeshStandardMaterial({
-      // El color de cada pieza va por instancia: el material queda en blanco.
+    this.cepillado = crearCepillado();
+    // El color de cada pieza va por instancia: el material queda en blanco.
+    const base = {
       color: 0xffffff,
       metalness: material.metalness,
       roughness: material.roughness,
-    });
+      roughnessMap: this.cepillado,
+    };
+    // En computadora, una capa de barniz encima del metal: reflejos más definidos.
+    this.material = conMaterialFisico
+      ? new MeshPhysicalMaterial({
+          ...base,
+          clearcoat: material.clearcoat,
+          clearcoatRoughness: material.clearcoatRoughness,
+        })
+      : new MeshStandardMaterial(base);
     this.malla = new InstancedMesh(this.geometria, this.material, this.cantidad);
     this.malla.castShadow = true;
     this.malla.instanceMatrix.setUsage(DynamicDrawUsage);
@@ -102,7 +202,10 @@ export class Cubo {
           // Afuera metal; adentro se mezcla con el acento según la cercanía al centro.
           const cercania = 1 - distancia / nucleo.radio;
           const mezcla = borde ? 0 : Math.min(1, nucleo.mezclaBase + cercania);
-          this.malla.setColorAt(indice, color.copy(metal).lerp(acento, mezcla));
+          color.copy(metal).lerp(acento, mezcla);
+          // Cada pieza un poco más clara u oscura: el cubo no se ve impreso.
+          color.offsetHSL(0, 0, (Math.random() - 0.5) * material.variacionTono);
+          this.malla.setColorAt(indice, color);
           indice++;
         }
       }
@@ -110,18 +213,32 @@ export class Cubo {
     this.distanciaMaxima = distanciaMaxima;
   }
 
-  /**
-   * Ubica cada pieza.
-   * @param segundos tiempo de la respiración. Quieto, deja de avanzar.
-   * @param progresoEntrada de 0 a 1: las piezas crecen desde el centro. 1 es el cubo armado.
-   */
-  actualizar(segundos: number, progresoEntrada: number): void {
+  /** Ubica cada pieza. */
+  actualizar(estado: EstadoCubo): void {
+    const { segundos, recorte, hueco } = estado;
+    const progresoApertura = estado.apertura;
+    // Abierto, el cubo entero deja de expandirse: solo respiran las piezas.
     const pulso =
-      1 + Math.sin((segundos * VUELTA) / respiracion.periodoGlobal) * respiracion.amplitudGlobal;
+      1 +
+      Math.sin((segundos * VUELTA) / respiracion.periodoGlobal) *
+        respiracion.amplitudGlobal *
+        (1 - suavizar(progresoApertura));
     const velocidadOnda = VUELTA / respiracion.periodo;
     const rangoOnda = 1 - respiracion.escalaMin;
     const escalonado = Math.min(1, entrada.stagger / entrada.duration);
     const tramoPieza = Math.max(1e-6, 1 - escalonado);
+    const tramoApertura = Math.max(1e-6, 1 - apertura.escalonado);
+    const abierto = progresoApertura > 0;
+    // El cursor solo mueve el cubo armado.
+    const fuerzaCursor = estado.fuerzaCursor * (1 - suavizar(progresoApertura));
+    const conCursor = fuerzaCursor > 0.001;
+    const ejeRecorte = recorte?.eje === 'y' ? 1 : 0;
+    const conRecorte = recorte !== null && recorte.peso > 0;
+    const enPantalla = abierto && (conRecorte || hueco !== null);
+    if (enPantalla) {
+      this.grupo.updateMatrixWorld();
+      this.inversa.copy(this.grupo.matrixWorld).invert();
+    }
 
     for (let indice = 0; indice < this.cantidad; indice++) {
       const distancia = this.distancias[indice] ?? 0;
@@ -134,9 +251,9 @@ export class Cubo {
       let escala = respiracion.escalaMin + rangoOnda * (0.5 + 0.5 * onda);
       if (this.esBorde[indice] === 0) escala *= respiracion.escalaInterior;
 
-      if (progresoEntrada < 1) {
+      if (estado.entrada < 1) {
         const retraso = (distancia / this.distanciaMaxima) * escalonado;
-        escala *= salidaCubica(limitar((progresoEntrada - retraso) / tramoPieza, 0, 1));
+        escala *= salidaCubica(limitar((estado.entrada - retraso) / tramoPieza, 0, 1));
       }
 
       const base = indice * 3;
@@ -147,8 +264,78 @@ export class Cubo {
           this.posiciones[base + 2] ?? 0,
         )
         .multiplyScalar(pulso);
+
+      if (conCursor) {
+        // Las piezas cerca del cursor salen hacia afuera y crecen, con caída suave.
+        const cerca = this.posicion.distanceTo(estado.cursor);
+        if (cerca < cursor.radio) {
+          const efecto = fuerzaCursor * suavizar(1 - cerca / cursor.radio);
+          const largo = this.posicion.length() || 1;
+          this.posicion.multiplyScalar(1 + (efecto * cursor.empuje) / largo);
+          escala *= 1 + efecto * cursor.crecer;
+        }
+      }
+
+      let rotacion = this.rotacionNula;
+      if (abierto) {
+        // Cada pieza arranca en su momento: el cubo se abre de a poco, no en bloque.
+        const propio = suavizar(
+          limitar((progresoApertura - azar * apertura.escalonado) / tramoApertura, 0, 1),
+        );
+        const alejar = DISTANCIA_MIN - 1 + azar * (DISTANCIA_MAX - DISTANCIA_MIN);
+        this.posicion.multiplyScalar(1 + propio * alejar);
+        escala *=
+          1 - propio * (this.esBorde[indice] === 1 ? apertura.achicarExterior : apertura.achicarInterior);
+        this.giro.set(propio * azar * GIRO_X, propio * azar * GIRO_Y, 0);
+        rotacion = this.rotacion.setFromEuler(this.giro);
+
+        if (enPantalla) {
+          this.enMundo.copy(this.posicion).applyMatrix4(this.grupo.matrixWorld);
+          // Perspectiva: lo que está más cerca de la cámara se ve más lejos del centro.
+          const perspectiva =
+            estado.profundidad / Math.max(PROFUNDIDAD_MINIMA, estado.profundidad - this.enMundo.z);
+          const pantallaX = this.enMundo.x * perspectiva;
+          const pantallaY = this.enMundo.y * perspectiva;
+
+          if (hueco) {
+            // Las piezas que caerían en el hueco se corren hacia afuera, rodeándolo.
+            // r' = (r^n + 1)^(1/n): nada queda adentro y lo de lejos casi no se mueve.
+            // El hueco se libera antes que la apertura: cuando el cubo va por la mitad, ya no
+            // queda ninguna pieza adentro, aunque todavía no se haya separado del todo.
+            const peso = limitar(Math.max(propio, progresoApertura) * 2, 0, 1);
+            const forma = enfoque.forma;
+            const dx = (pantallaX - hueco.x) / hueco.mitadAncho;
+            const dy = (pantallaY - hueco.y) / hueco.mitadAlto;
+            const radio = (Math.abs(dx) ** forma + Math.abs(dy) ** forma) ** (1 / forma);
+            const nuevo = (radio ** forma + 1) ** (1 / forma);
+            let destinoX: number;
+            let destinoY: number;
+            if (radio > RADIO_MINIMO) {
+              destinoX = (dx * nuevo) / radio;
+              destinoY = (dy * nuevo) / radio;
+            } else {
+              // Justo en el centro: sale hacia el lado que le toca por su azar.
+              destinoX = azar < 0.5 ? -nuevo : nuevo;
+              destinoY = 0;
+            }
+            const finalX = (hueco.x + destinoX * hueco.mitadAncho) / perspectiva;
+            const finalY = (hueco.y + destinoY * hueco.mitadAlto) / perspectiva;
+            this.enMundo.x += (finalX - this.enMundo.x) * peso;
+            this.enMundo.y += (finalY - this.enMundo.y) * peso;
+            this.posicion.copy(this.enMundo).applyMatrix4(this.inversa);
+          }
+
+          if (conRecorte && recorte) {
+            const valor = (ejeRecorte === 1 ? this.enMundo.y : this.enMundo.x) * perspectiva;
+            const visible = limitar((valor - recorte.limite) / apertura.bordeTexto, 0, 1);
+            // Al cubo: a medio camino ya es chica, y no quedan puntitos sobre el texto.
+            escala *= (1 - propio * recorte.peso * (1 - visible)) ** 3;
+          }
+        }
+      }
+
       this.escala.setScalar(escala);
-      this.matriz.compose(this.posicion, this.rotacionNula, this.escala);
+      this.matriz.compose(this.posicion, rotacion, this.escala);
       this.malla.setMatrixAt(indice, this.matriz);
     }
     this.malla.instanceMatrix.needsUpdate = true;
@@ -157,6 +344,7 @@ export class Cubo {
   soltar(): void {
     this.geometria.dispose();
     this.material.dispose();
+    this.cepillado.dispose();
     this.malla.dispose();
   }
 }

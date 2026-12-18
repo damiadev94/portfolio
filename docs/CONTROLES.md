@@ -332,8 +332,25 @@ Unidades del archivo: ángulos en grados, tiempos en segundos (como GSAP). El c�
 | `cubo.arrastre.giroSolo` | 6,45 °/s | Giro sin nadie tocando |
 | `cubo.arrastre.sensibilidad` | 0,052 °/px | Cuánto gira por píxel arrastrado |
 | `cubo.arrastre.inercia` | 0,95 | Cuánto desliza al soltar |
-| `cubo.apertura.scrub` | 1 s | Qué tan pegada al scroll va la apertura (S03) |
+| `cubo.respiracion.ritmoEnfoque` | 0,5 | Velocidad de la respiración en S02 (0,5 = la mitad) |
+| `cubo.respiracion.cambioRitmo` | 1,2 s | Cuánto tarda en pasar de un ritmo al otro |
+| `cubo.recorrido.scrub` | 1,6 s | Qué tan pegado al scroll va el cubo. Más = más suave |
+| `cubo.recorrido.ease` | `'sine.inOut'` | Curva de cada tramo (ease-in-out) |
+| `cubo.recorrido.abre` / `.pasaje` / `.cierra` | [0,85, 0,05] / [0,95, 0,05] / [0,1, 0,9] | Tramos en pantallas: se abre hacia S02, viaja a S03, se arma al salir |
+| `cubo.enfoque.margen` | 64 px | Aire entre el texto de S02 y las piezas |
+| `cubo.enfoque.forma` | 4 | Forma del hueco: 2 elipse, más = rectángulo redondeado |
+| `cubo.enfoque.distanciaCamara` | 1 | Tamaño del cubo abierto en S02 (menos = más grande) |
+| `cubo.cursor.radio` / `.empuje` / `.crecer` | 1,1 / 0,3 / 0,25 | Reacción al cursor sobre el cubo armado |
+| `cubo.cursor.luz` | 0,35 | Cuánto se enciende el núcleo con el cursor encima |
+| `cubo.nebulosa.intensidad` / `.intensidadTexto` / `.intensidadAbierta` | 0,35 / 0,3 / 0,9 | Brillo adentro: armado, en S02 y en S03 |
+| `cubo.nebulosa.tamano` / `.tamanoAbierto` | 4,2 / 7,5 | Tamaño de la nebulosa armado y abierto |
+| `cubo.nebulosa.velocidad` / `.escalaRuido` / `.contraste` | 0,04 / 2,4 / 0,55 | Movimiento y forma de las nubes |
+| `cubo.material.clearcoat` / `.clearcoatRoughness` | 0,35 / 0,18 | Barniz encima del metal (solo computadora) |
+| `cubo.material.cepillado` / `.variacionTono` | 0,35 / 0,035 | Marcas de cepillado y diferencia de tono entre piezas |
+| `cubo.apertura.escalonado` | 0,4 | Desfase entre piezas. 0 = todas a la vez |
 | `cubo.apertura.distancia` | 1,75 – 2,5 | Cuánto se alejan las piezas exteriores |
+| `cubo.apertura.bordeTexto` / `.margenTexto` | 1,2 / 0,5 | Cómo se esconden las piezas que irían hacia el texto |
+| `cubo.apertura.miniatura.ancho` | 3,2 | Ancho de la miniatura A01/V01, en unidades |
 
 ### `escena`
 
@@ -344,8 +361,10 @@ Unidades del archivo: ángulos en grados, tiempos en segundos (como GSAP). El c�
 | `escena.luz.principal.intensity` | 2,6 | Luz cálida desde arriba a la izquierda |
 | `escena.luz.principal.position` | [−5, 8, 6] | Desde dónde ilumina |
 | `escena.luz.ambiente.intensity` | 0,12 | Relleno |
-| `escena.luz.entorno.environmentIntensity` | 0,55 | Reflejos del estudio |
-| `escena.sombra.mapSize` | 1024 | Nitidez de la sombra |
+| `escena.luz.contraluz.intensity` | 1,2 | Contraluz frío que separa las aristas |
+| `escena.luz.entorno.environmentIntensity` | 0,7 | Reflejos del estudio |
+| `escena.luz.entorno.principal` / `.techo` / `.contraluz` / `.relleno` | 7 / 3 / 4 / 0,8 | Paneles de luz del estudio que se reflejan en el bisel |
+| `escena.sombra.mapSize.computadora` / `.celular` | 2048 / 1024 | Nitidez de la sombra |
 | `escena.camara.fov` | 35 | Lente |
 | `escena.render.toneMapping` / `.toneMappingExposure` | ACESFilmic / 1 | Color y exposición |
 | `escena.render.pixelRatioMax` | 1,5 | Tope de nitidez |
@@ -361,5 +380,8 @@ Unidades del archivo: ángulos en grados, tiempos en segundos (como GSAP). El c�
 | `ui.entrada.delay` | 0,4 s | `--ui-entrada-delay` | Espera antes de la primera línea |
 | `ui.entrada.stagger` | 0,067 s | `--ui-entrada-stagger` | Desfase entre líneas |
 | `ui.entrada.y` | 24 px | `--ui-entrada-y` | Recorrido de las entradas |
+| `ui.revelar.duration` | 0,9 s | `--ui-revelar` | Texto de S02 y S03 al llegar a pantalla |
+| `ui.revelar.stagger` | 0,12 s | `--ui-revelar-stagger` | Desfase entre los puntos que entran juntos |
+| `ui.revelar.umbral` | 0,15 | — | Parte del elemento visible para que entre |
 | `ui.enlace.duration` | 0,25 s | `--ui-enlace` | Subrayado de los enlaces |
 | `ui.boton.flechaX` | 6 px | `--ui-boton-flecha-x` | Avance de la flecha del botón |

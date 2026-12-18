@@ -1,13 +1,13 @@
 # Estado: Damian Larocca, portfolio
 
-**Actualizado:** 2026-12-17 · **Etapa:** S01 con cubo, listo para mirar. Sigue S03
+**Actualizado:** 2026-12-18 · **Etapa:** S01, S02 y S03 listos para el Gate P
 
 ## Ahora
 
-S01 tiene el cubo en Three.js: respira, gira solo, se arrastra con inercia, entra desde el centro y respeta la pausa y el movimiento reducido. Sin WebGL muestra A02. JS total: 135 KB comprimido (tope: 250).
+El inicio tiene S01, S02 y S03 sobre un solo cubo. En S01 reacciona al cursor. Al llegar a S02 se abre, va al centro y rodea el texto; en S03 viaja con ease-in-out hasta la miniatura y la rodea, con la nebulosa `acento` detrás. Materiales nuevos: estudio con paneles, contraluz, barniz y cepillado. V01 corre con el cursor encima (en el celular, solo). Pausa, movimiento reducido (fundidos) y sin WebGL resueltos. JS total: 188 KB comprimido (tope: 250); GSAP baja aparte. Con `?fps` en la dirección aparece un contador de cuadros para medir en equipos reales.
 
-**Próxima acción:** S02 (paso, respira más lento) y apertura de S03 con A01 y V01, para completar lo que pide el Gate P.
-**Trabado por:** nada. Falta que Damian mire S01 en su computadora y en un teléfono real.
+**Próxima acción:** Damian prueba el Gate P en su computadora y en un teléfono real (`npm run dev:celular`).
+**Trabado por:** nada.
 
 ## Gates
 
@@ -24,14 +24,14 @@ S01 tiene el cubo en Three.js: respira, gira solo, se arrastra con inercia, entr
 | Escena | Código | Assets | Celular | Versión quieta |
 |---|---|---|---|---|
 | S01 Hero | Listo para revisar | A02 lista (`public/a02-cubo.jpg`) | Simulado, falta teléfono real | Sí |
-| S02 Enfoque | Falta (`Enfoque.astro` es del concepto viejo, sin importar y con tokens que ya no existen) | No lleva | Falta | Falta |
-| S03 Proyectos | Falta | A01 y V01 listos | Falta | Falta |
+| S02 Enfoque | Listo para revisar | No lleva | Simulado, falta teléfono real | Sí |
+| S03 Proyectos | Listo para revisar | A01 y V01 listos | Simulado, falta teléfono real | Sí (fundido a A01) |
 | S04, S05 y página de Caudal | No empezar antes del Gate P | | | |
 
 ## Probado y sin probar
 
-- **Probado en Chrome headless con render por software (SwiftShader):** S01 a 1440 × 900, 1024 × 768 y celular simulado de 390 × 844. También arrastre, pausa con arrastre, movimiento reducido y sin WebGL (`--disable-3d-apis`). Sin errores en consola.
-- **Sin probar:** cuadros por segundo reales (por software da 3 por segundo, no sirve de referencia), la entrada de 1,2 s a velocidad real, el arrastre con el dedo, Safari y un teléfono real.
+- **Probado en Chrome headless con render por software (SwiftShader):** S01 a 1440 × 900, 1024 × 768 y celular simulado de 390 × 844. S02 y S03 en computadora y celular simulado: apertura, cierre al volver, pausa (se sigue abriendo), movimiento reducido (fundido) y sin WebGL. Arrastre con mouse comprobado contra el canvas (2026-12-18). Cursor de mano y V01 sobre la miniatura. Sin errores en consola.
+- **Sin probar:** cuadros por segundo reales (por software da 2 o 3 por segundo, no sirve de referencia), la suavidad real de la apertura, el arrastre con el dedo, el toque en la miniatura, Safari y un teléfono real.
 
 ## Pendientes de contenido
 
@@ -58,6 +58,14 @@ S01 tiene el cubo en Three.js: respira, gira solo, se arrastra con inercia, entr
 | 2026-12-17 | En pausa el arrastre sigue girando el cubo | La pausa frena lo automático, no lo que hace la persona. Solo se dibuja mientras se mueve |
 | 2026-12-17 | A02 exportada del propio cubo con Chrome headless | Mismo cubo, sin herramientas nuevas. En la página los bordes se funden con una máscara de opacidad, como la niebla |
 | 2026-12-17 | Se reabre B1 | Damian vio “Orden” en el navegador: plano y simple. Pide 3D en todo el sitio. B2 y Gate 0 se revisan después |
+| 2026-12-18 | `<main>` deja pasar el puntero al canvas | Tapaba el canvas: el arrastre de S01 no llegaba al cubo desde el commit del hero. Lo informado antes como probado no lo estaba |
+| 2026-12-18 | Apertura más suave: scrub 1,6 s, curva `sine.inOut` y piezas desfasadas (`escalonado` 0,4) | Pedido de Damian. Sin tocar el scroll: la apertura alcanza a la página de a poco |
+| 2026-12-18 | V01: con cursor corre mientras está encima; con el dedo corre solo al abrirse | SCENES pide cursor encima; en el celular no hay “encima” y V01 nunca se vería |
+| 2026-12-18 | El texto de S02 y S03 entra en 0,9 s con 0,12 s de desfase (`ui.revelar`) | Más suave que la entrada de S01, que tiene que terminar a los 1,2 s |
+| 2026-12-18 | El cubo se abre en S02 y sigue abierto hasta S03 (opción B) | Pedido de Damian: texto al centro rodeado de piezas y viaje suave hasta la miniatura. Una sola apertura respeta el arco. SCENES, DESIGN-SPEC, CREATIVE-DIRECTION y CLAUDE.md actualizados |
+| 2026-12-18 | Nebulosa `acento` adentro del cubo | Pedido de Damian. Roza “sin brillos de neón”: queda como única luz que brilla, solo adentro del cubo, tenue detrás del texto. Sin posproceso |
+| 2026-12-18 | Materiales: estudio propio con paneles, contraluz, barniz y cepillado en computadora | Más definición en el bisel. El celular sigue con material estándar por rendimiento |
+| 2026-12-18 | Reacción al cursor sobre el cubo armado | Pedido de Damian. Decorativa: no hay en el celular ni quieto |
 
 ## Dependencias
 

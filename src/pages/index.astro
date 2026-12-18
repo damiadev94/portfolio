@@ -2,6 +2,8 @@
 import { sitio } from '../config/site';
 import Base from '../layouts/Base.astro';
 import Hero from '../scenes/s01-hero/Hero.astro';
+import Enfoque from '../scenes/s02-enfoque/Enfoque.astro';
+import Proyectos from '../scenes/s03-proyectos/Proyectos.astro';
 ---
 
 <Base titulo={sitio.nombre} descripcion={sitio.descripcion}>
@@ -9,6 +11,8 @@ import Hero from '../scenes/s01-hero/Hero.astro';
   <canvas class="cubo" data-cubo aria-hidden="true"></canvas>
   <main>
     <Hero />
+    <Enfoque />
+    <Proyectos />
   </main>
 </Base>
 
@@ -31,18 +35,56 @@ import Hero from '../scenes/s01-hero/Hero.astro';
     cursor: grabbing;
   }
 
+  /* Sobre la miniatura de S03: abre el proyecto. */
+  .cubo:global(.sobre-enlace) {
+    cursor: pointer;
+  }
+
+  /* Movimiento reducido: el cubo no se abre ni viaja. Se funde al llegar a S02,
+     donde el texto ocupa el centro, y en S03 aparece A01 en HTML. */
+  @media (prefers-reduced-motion: reduce) {
+    :global(html[data-movimiento='quieto']) .cubo {
+      opacity: calc(1 - var(--fundido-cubo, 0));
+    }
+  }
+
   :global(html[data-webgl='no']) .cubo {
     display: none;
   }
 
+  /* Encima del canvas, pero deja pasar el puntero: solo el texto lo toma (pointer-events en cada escena). */
   main {
     position: relative;
     z-index: 1;
+    pointer-events: none;
   }
 </style>
 
 <script>
-  import { iniciarCuboHero } from '../scenes/s01-hero/cubo-hero';
+  import { iniciarCubo } from '../escena/inicio';
+  import { revelarAlLlegar } from '../lib/revelar';
 
-  iniciarCuboHero();
+  revelarAlLlegar();
+
+  const proyectos = document.querySelector<HTMLElement>('[data-escena="proyectos"]');
+  const { enlace, imagen, video, videoCelular } = proyectos?.dataset ?? {};
+  const tieneArchivos = Boolean(enlace && imagen && video && videoCelular);
+  if (!tieneArchivos) console.error('Faltan los archivos de S03 en sus data-*: el cubo no arranca');
+  // Sin WebGL, iniciarCubo devuelve null y la página queda con A02 y A01 en HTML.
+  const cubo =
+    tieneArchivos && enlace && imagen && video && videoCelular
+      ? iniciarCubo({
+          enlace,
+          imagen,
+          video,
+          videoCelular,
+          textoEnfoque: document.querySelector<HTMLElement>('[data-texto-enfoque]'),
+        })
+      : null;
+
+  // GSAP llega después del primer cuadro del cubo: no demora el hero.
+  import('../escena/recorrido').then(
+    ({ conectarRecorrido }) => conectarRecorrido(cubo),
+    (error: unknown) => console.error('No se pudo cargar el scroll del inicio', error),
+  );
 </script>

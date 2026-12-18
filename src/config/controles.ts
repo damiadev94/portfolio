@@ -17,7 +17,7 @@ export const cubo = {
     tamano: 0.78, // 0,3–1 · fracción del espacio de cada pieza. 1 = se tocan
     bisel: 0.14, // 0–0,5 · fracción del lado de la pieza
     segmentosBisel: {
-      computadora: 2, // 1–4 · curvatura del bisel. Más = más polígonos
+      computadora: 3, // 1–4 · curvatura del bisel. Más = más polígonos y reflejos más limpios
       celular: 1, // 1–2
     },
   },
@@ -26,6 +26,10 @@ export const cubo = {
     color: '#d5dedd', // hex · metal claro de las piezas exteriores
     metalness: 0.75, // 0–1 · 0 plástico, 1 metal
     roughness: 0.28, // 0–1 · 0 espejo, 1 mate
+    clearcoat: 0.35, // 0–1 · capa de barniz encima del metal. Solo en computadora
+    clearcoatRoughness: 0.18, // 0–1 · brillo de esa capa
+    cepillado: 0.35, // 0–1 · marcas de metal cepillado en la rugosidad. 0 = liso
+    variacionTono: 0.035, // 0–0,15 · diferencia de luminosidad entre piezas. 0 = todas iguales
   },
 
   nucleo: {
@@ -49,6 +53,8 @@ export const cubo = {
     escalaInterior: 0.85, // 0,5–1 · las piezas de adentro son un poco más chicas
     amplitudGlobal: 0.035, // 0–0,1 · fracción · cuánto se expande el cubo entero
     periodoGlobal: 4.83, // 2–10 s · ciclo del cubo entero
+    ritmoEnfoque: 0.5, // 0,2–1 · velocidad de la respiración en S02. 0,5 = la mitad de rápido
+    cambioRitmo: 1.2, // 0,3–3 s · cuánto tarda en pasar de un ritmo al otro
   },
 
   entrada: {
@@ -71,19 +77,62 @@ export const cubo = {
     },
   },
 
+  cursor: {
+    // Reacción al pasar el mouse sobre el cubo armado. No hay en el celular ni quieto.
+    radio: 1.1, // 0,3–3 · unidades · alcance alrededor del cursor
+    empuje: 0.3, // 0–1 · unidades · cuánto salen las piezas cercanas
+    crecer: 0.25, // 0–1 · cuánto crecen las piezas cercanas
+    luz: 0.35, // 0–1 · cuánto se enciende el núcleo con el cursor encima
+    suavizado: 0.1, // 0,01–1 · por cuadro · 1 = sigue al cursor sin retardo
+  },
+
+  nebulosa: {
+    // Brillo del acento adentro del cubo. Casi apagada armado; queda al descubierto al abrirse.
+    color: '#36dcc0', // hex · un solo color: el acento
+    intensidad: 0.35, // 0–2 · con el cubo armado, se ve entre las piezas
+    intensidadTexto: 0.3, // 0–2 · abierta en S02: tenue, porque está detrás del texto
+    intensidadAbierta: 0.9, // 0–2 · abierta en S03, detrás de la miniatura
+    tamano: 4.2, // 1–10 · unidades · cubo armado
+    tamanoAbierto: 7.5, // 1–14 · unidades · cubo abierto
+    capas: 3, // 1–5 · planos superpuestos. Más = más volumen, más costo
+    velocidad: 0.04, // 0–0,3 · cuánto se mueve el ruido por segundo
+    escalaRuido: 2.4, // 0,5–6 · tamaño de las nubes. Más = más chicas
+    contraste: 0.55, // 0–1 · cuánto se recortan las nubes. Más = más huecos oscuros
+  },
+
+  recorrido: {
+    // Scroll del inicio, en pantallas (1 = alto de la ventana).
+    scrub: 1.6, // true · 0,3–3 s · cuánto tarda en alcanzar al scroll. Más = más suave, menos pegado
+    ease: 'sine.inOut', // curva GSAP de cada tramo. 'sine' es la más suave
+    abre: [0.85, 0.05], // pantallas antes de que S02 quede fija: empieza y termina de abrirse y centrarse
+    pasaje: [0.95, 0.05], // pantallas antes de que S03 quede fija: el cubo viaja hacia la miniatura
+    cierra: [0.1, 0.9], // pantallas después de que S03 termina: se vuelve a armar (cuando exista S04)
+  },
+
+  enfoque: {
+    // S02: el cubo abierto al centro, rodeando el texto.
+    margen: 64, // 0–160 px · aire entre el texto y las piezas
+    forma: 4, // 2–8 · 2 = elipse, más = rectángulo redondeado
+    distanciaCamara: 1, // 0,6–1,6 · veces la distancia de S01. Menos = el cubo abierto se ve más grande
+  },
+
   apertura: {
-    // Valores del prototipo aprobado. Los usa S03, todavía sin construir.
-    scrub: 1, // true · 0,3–2 s · cuánto tarda en alcanzar al scroll
+    // Distancia, giro y achicado son los del prototipo aprobado.
+    escalonado: 0.4, // 0–0,8 · cuánto se desfasan las piezas entre sí. 0 = todas a la vez
     distancia: [1.75, 2.5], // veces la distancia al centro · mínimo y máximo por pieza
     giro: [137, 97], // 0–180 ° · giro máximo de cada pieza en x e y al abrirse
     achicarExterior: 0.3, // 0–1 · cuánto se achican las piezas de afuera
     achicarInterior: 1, // 0–1 · 1 = las de adentro desaparecen
+    bordeTexto: 1.2, // 0,3–3 · unidades · franja en la que se achican las piezas que irían hacia el texto
+    margenTexto: 0.5, // 0–2 · unidades · las piezas desaparecen antes del borde del lugar del cubo, por la perspectiva
+    recorteRapido: 2.5, // 1–5 · qué tan rápido se esconden las piezas del lado del texto al salir del centro
+    margenMiniatura: 0.35, // 0–1,5 · unidades · aire entre la miniatura y las piezas que la rodean
     miniatura: {
       ancho: 3.2, // unidades · alto sale de 16:9
       escalaInicial: 0.35, // 0–1 · tamaño al empezar a abrirse
       escalaCelular: 0.8, // 0,5–1 · en el celular
-      apareceDesde: 0.35, // 0–1 · progreso de apertura en que empieza a verse
-      videoDesde: 0.2, // 0–1 · progreso de apertura en que arranca V01
+      apareceDesde: 0.35, // 0–1 · progreso del pasaje a S03 en que empieza a verse
+      videoDesde: 0.2, // 0–1 · progreso del pasaje a S03 en que arranca V01
     },
   },
 } as const;
@@ -112,14 +161,27 @@ export const escena = {
       intensity: 2.6, // 0–10
       position: [-5, 8, 6], // [x, y, z] · arriba a la izquierda
     },
+    contraluz: {
+      color: '#dfe8ff', // hex · fría, separa las aristas del fondo
+      intensity: 1.2, // 0–6
+      position: [6, 3, -7], // [x, y, z] · atrás a la derecha
+    },
     entorno: {
-      environmentIntensity: 0.55, // 0–3 · reflejos del estudio
-      blur: 0.04, // 0–1 · desenfoque de los reflejos
+      environmentIntensity: 0.7, // 0–3 · reflejos del estudio
+      blur: 0.02, // 0–1 · desenfoque de los reflejos. Menos = bisel más definido
+      paredes: '#0c0e0f', // hex · sala oscura del estudio
+      principal: 7, // 0–20 · panel grande arriba a la izquierda
+      techo: 3, // 0–20 · franja larga arriba
+      contraluz: 4, // 0–20 · franja vertical atrás a la derecha
+      relleno: 0.8, // 0–5 · panel chico adelante a la derecha
     },
   },
 
   sombra: {
-    mapSize: 1024, // 512–4096 · nitidez. Más = más caro
+    mapSize: {
+      computadora: 2048, // 512–4096 · nitidez. Más = más caro
+      celular: 1024,
+    },
     alcance: 7, // 2–15 · unidades · área que cubre. Más chica = más nítida
   },
 
@@ -160,6 +222,11 @@ export const ui = {
     stagger: 0.067, // 0–0,3 s · desfase entre líneas
     y: 24, // 8–48 px · recorrido de abajo hacia arriba
   },
+  revelar: {
+    duration: 0.9, // 0,6–0,9 s · texto de S02 y S03 al llegar a pantalla
+    stagger: 0.12, // 0–0,3 s · desfase entre los puntos que entran juntos
+    umbral: 0.15, // 0–1 · parte del elemento que tiene que verse para que entre
+  },
   enlace: {
     duration: 0.25, // 0,15–0,4 s · subrayado de izquierda a derecha
   },
@@ -183,6 +250,8 @@ export const variablesCss = [
   `--ui-entrada-delay: ${segundosCss(ui.entrada.delay)}`,
   `--ui-entrada-stagger: ${segundosCss(ui.entrada.stagger)}`,
   `--ui-entrada-y: ${ui.entrada.y}px`,
+  `--ui-revelar: ${segundosCss(ui.revelar.duration)}`,
+  `--ui-revelar-stagger: ${segundosCss(ui.revelar.stagger)}`,
   `--ui-enlace: ${segundosCss(ui.enlace.duration)}`,
   `--ui-boton-flecha-x: ${ui.boton.flechaX}px`,
 ].join('; ');

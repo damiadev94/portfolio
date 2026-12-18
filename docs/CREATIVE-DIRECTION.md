@@ -19,11 +19,13 @@ Asombro (un cubo sólido que respira y se puede agarrar) → curiosidad (al baja
 
 ## Mundo
 
-- **Lugar y luz:** un espacio oscuro con profundidad: piso negro que recibe la sombra del cubo y se pierde en la niebla. Una luz principal cálida desde arriba a la izquierda y una luz `acento` que sale del núcleo del cubo.
-- **Cámara:** fija, a la altura del cubo, levemente desde arriba. No vuela ni recorre: el que se mueve es el objeto.
+- **Lugar y luz:** un espacio oscuro con profundidad: piso negro que recibe la sombra del cubo y se pierde en la niebla. Una luz principal cálida desde arriba a la izquierda, un contraluz frío que separa las aristas y una luz `acento` que sale del núcleo del cubo. Los reflejos salen de un estudio oscuro con paneles de luz: el bisel de cada pieza se lee nítido.
+- **Nebulosa:** adentro del cubo hay un brillo `acento`, como una nube de luz. Armado apenas se ve entre las piezas; al abrirse queda al descubierto, detrás de la miniatura de cada proyecto. Es un solo color, tenue y sin bordes (agregado 2026-12-18, pedido de Damian).
+- **Cámara:** fija, a la altura del cubo, levemente desde arriba. No vuela ni recorre: el que se mueve es el objeto, que viaja por la pantalla (al centro en S02, al lugar de la miniatura en S03).
 - **Protagonista:** el cubo. En computadora 13 × 13 × 13 piezas, en celular 9 × 9 × 9. Las piezas de afuera son de metal claro y el núcleo es `acento`.
 - **Respiración:** una onda sale del centro y cambia el tamaño de cada pieza; el cubo entero se expande y se contrae apenas. Es lento y constante, nunca nervioso.
-- **Hilo conductor:** el cubo. Se abre en cada proyecto (las piezas se separan, el núcleo desaparece y aparece la miniatura) y se vuelve a armar entre uno y otro.
+- **Hilo conductor:** el cubo. Se abre una sola vez al llegar a S02: va al centro y sus piezas rodean el texto. Sigue abierto hasta S03, donde viaja con una curva suave hasta el lugar de la miniatura y la rodea. Se vuelve a armar en S04 (cambio del 2026-12-18; antes se abría recién en S03).
+- **Cursor:** sobre el cubo armado, las piezas cercanas salen un poco y crecen, y el núcleo se enciende apenas.
 - **Personas:** no aparecen. Damian está en su nombre y en su forma de explicar.
 
 ## Voz
@@ -35,8 +37,8 @@ Asombro (un cubo sólido que respira y se puede agarrar) → curiosidad (al baja
 ## Este sitio nunca
 
 1. Muestra el cubo como un protector de pantalla: siempre responde al cursor, al dedo o al scroll.
-2. Usa partículas planas, brillos de neón ni estética cripto. Las piezas son sólidas, con luz y sombra.
-3. Tapa un texto con piezas mientras se lee. Cuando el cubo se abre, las piezas dejan libre la columna de texto.
+2. Usa partículas planas, brillos de neón ni estética cripto. Las piezas son sólidas, con luz y sombra. La única luz que brilla es la nebulosa `acento`, y solo adentro del cubo.
+3. Tapa un texto con piezas mientras se lee. Cuando el cubo se abre, las piezas rodean el texto (S02) o dejan libre su columna (S03).
 4. Pierde fluidez en un celular de gama media. Si no llega, se usan menos piezas, no menos idea.
 5. Mueve algo que no se pueda pausar o que no tenga versión quieta.
 

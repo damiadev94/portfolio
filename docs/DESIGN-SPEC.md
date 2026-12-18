@@ -18,7 +18,7 @@ Sale del cubo: metal claro sobre un espacio oscuro, con un núcleo encendido.
 
 - Un solo uso fuerte del `acento` por pantalla, además del núcleo del cubo.
 - Texto del botón: `#04110e` sobre `acento`, contraste 11,1.
-- Sin degradados de color, sin vidrio, sin neón. La profundidad la dan la luz, la sombra y la niebla.
+- Sin degradados de color, sin vidrio, sin neón en la interfaz. La profundidad la dan la luz, la sombra y la niebla. La única luz que brilla es la nebulosa `acento` adentro del cubo.
 
 ## Tipografía
 
@@ -34,7 +34,7 @@ Sale del cubo: metal claro sobre un espacio oscuro, con un núcleo encendido.
 ## Grilla y espacio
 
 - 12 columnas en computadora, 4 en celular. Margen lateral de 16 a 48 px.
-- **Computadora:** texto en las columnas 1 a 6, cubo centrado en las columnas 7 a 12. Nunca se superponen.
+- **Computadora:** texto en las columnas 1 a 6, cubo centrado en las columnas 7 a 12. Nunca se superponen. Excepción: en S02 el texto va al centro (columnas 4 a 9) y el cubo abierto lo rodea.
 - **Celular:** cubo en la mitad de arriba, texto abajo.
 - Radio 0 en la interfaz. Las piezas del cubo tienen bisel (ver Escena 3D).
 
@@ -51,18 +51,20 @@ Sale del cubo: metal claro sobre un espacio oscuro, con un núcleo encendido.
 
 ## Escena 3D
 
-- **Piezas:** cubos con bisel de 14 % del lado. 13 × 13 × 13 en computadora, 9 × 9 × 9 en celular. Metal: metalicidad 0,75, rugosidad 0,28.
+- **Piezas:** cubos con bisel de 14 % del lado. 13 × 13 × 13 en computadora, 9 × 9 × 9 en celular. Metal: metalicidad 0,75, rugosidad 0,28, con marcas de cepillado y una variación mínima de tono entre piezas. En computadora, una capa de barniz suave encima (material físico).
 - **Núcleo:** las piezas de adentro mezclan `metal` con `acento` según la distancia al centro. Una luz `acento` sale del centro y crece cuando el cubo se abre.
-- **Luz:** principal cálida desde arriba a la izquierda, con sombra suave sobre el piso. Reflejos de un entorno de estudio, suaves.
+- **Luz:** principal cálida desde arriba a la izquierda, con sombra suave sobre el piso. Contraluz frío desde atrás a la derecha. Reflejos de un estudio oscuro con cuatro paneles de luz: definen el bisel.
+- **Nebulosa:** nubes de luz `acento` en el centro del cubo, de un solo color, que se mueven muy despacio. Tenue armado y en S02; brillante en S03, detrás de la miniatura. Sin posproceso.
+- **Cursor:** sobre el cubo armado, las piezas a menos de 1,1 unidades del cursor salen hasta 0,3 y crecen hasta 25 %.
 - **Respiración:** cada pieza cambia de tamaño entre 55 % y 100 % siguiendo una onda que sale del centro (ciclo de unos 3 s). El cubo entero se expande y contrae un 3,5 % (ciclo de unos 5 s).
 - **Arrastre:** gira con inercia. Inclinación máxima de ±63° en vertical. Sin arrastre, gira solo y muy lento.
-- **Apertura:** las piezas exteriores se alejan del centro entre 1,75 y 2,5 veces su distancia (valor del prototipo aprobado, 2026-12-18) y giran un poco. Las de adentro se achican hasta desaparecer. La miniatura (16:9) aparece en el centro, de frente a la cámara.
+- **Apertura:** las piezas exteriores se alejan del centro entre 1,75 y 2,5 veces su distancia (valor del prototipo aprobado, 2026-12-18) y giran un poco. Las de adentro se achican hasta desaparecer. Se abre al llegar a S02 y rodea el texto con 64 px de aire; en S03 viaja hasta la miniatura (16:9), que aparece en el centro, de frente a la cámara.
 
 ## Movimiento
 
 - **Carácter:** orgánico en el cubo (respira), preciso en la interfaz (entra y frena).
 - **Curva de interfaz:** `cubic-bezier(.16, 1, .3, 1)`. Microinteracciones de 150 a 250 ms. Entradas de texto de 600 a 900 ms, de abajo hacia arriba 24 px con opacidad.
-- **Apertura del cubo:** la maneja el scroll, no el tiempo. Ida y vuelta sin saltos.
+- **Apertura y viaje del cubo:** los maneja el scroll, no el tiempo, con scrub de 1,6 s y curva `sine.inOut`. Ida y vuelta sin saltos.
 - **Pausa:** el control detiene la respiración y el giro automático. El cubo queda armado y quieto, pero se sigue abriendo con el scroll.
-- **Movimiento reducido:** sin respiración ni giro automático. La apertura pasa a un fundido entre el cubo armado y la miniatura.
+- **Movimiento reducido:** sin respiración, giro automático ni reacción al cursor. El cubo no se abre: se funde al llegar a S02 y en S03 aparece la miniatura con un fundido.
 - **Sin WebGL:** una imagen del cubo (A02) en el mismo lugar, con todo el texto.
