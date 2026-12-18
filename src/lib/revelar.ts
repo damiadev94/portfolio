@@ -1,7 +1,9 @@
 /**
- * Texto de S02 y S03: aparece de a una línea, atado al scroll.
+ * Texto de S02 a S05: aparece de a una línea, atado al scroll.
  * Cada escena tiene una línea de tiempo con sus [data-revela] en orden, y el scroll la recorre
  * (scrub): bajando aparecen, subiendo se van. Fundido y un poco de subida, con curva ease-in-out.
+ * Los que están dentro de [data-revela-pasos] (S04) van aparte: entran de a uno mientras la escena
+ * está fija, al mismo ritmo con que el cubo arma sus capas (misma cuenta que lib/pasos.ts).
  * Quieto (pausa o movimiento reducido), todo queda visible y sin moverse.
  * Se carga con GSAP, después del primer cuadro. Sin JS, el texto se ve desde el principio.
  */
@@ -14,34 +16,43 @@ const { revelar } = ui;
 /** Duración de cada línea en la línea de tiempo. El scroll la estira: solo importa la proporción. */
 const PASO = 1;
 
+interface Grupo {
+  trigger: HTMLElement;
+  inicio: string;
+  fin: string;
+  elementos: HTMLElement[];
+}
+
 /** Devuelve la función que suelta los triggers y deja el texto visible. */
 export function revelarConScroll(): () => void {
   gsap.registerPlugin(ScrollTrigger);
   const elementos = [...document.querySelectorAll<HTMLElement>('[data-revela]')];
   if (elementos.length === 0) return () => {};
 
-  // Agrupa por escena, en el orden del documento.
-  const porEscena = new Map<HTMLElement, HTMLElement[]>();
+  // Agrupa por escena (o por sus pasos), en el orden del documento.
+  const grupos = new Map<HTMLElement, Grupo>();
   for (const elemento of elementos) {
     const escena = elemento.closest<HTMLElement>('[data-escena]') ?? elemento;
-    const grupo = porEscena.get(escena) ?? [];
-    grupo.push(elemento);
-    porEscena.set(escena, grupo);
+    const pasos = elemento.closest<HTMLElement>('[data-revela-pasos]');
+    const clave = pasos ?? escena;
+    const grupo = grupos.get(clave) ?? {
+      trigger: escena,
+      inicio: pasos ? revelar.pasos.inicio : revelar.inicio,
+      fin: pasos ? revelar.pasos.fin : revelar.fin,
+      elementos: [],
+    };
+    grupo.elementos.push(elemento);
+    grupos.set(clave, grupo);
   }
 
   let lineas: gsap.core.Timeline[] = [];
 
   const armar = (): void => {
-    for (const [escena, grupo] of porEscena) {
+    for (const { trigger, inicio, fin, elementos: grupo } of grupos.values()) {
       const linea = gsap.timeline({
-        scrollTrigger: {
-          trigger: escena,
-          start: revelar.inicio,
-          end: revelar.fin,
-          scrub: revelar.scrub,
-        },
+        scrollTrigger: { trigger, start: inicio, end: fin, scrub: revelar.scrub },
       });
-      // Solo opacidad (no visibility): el enlace de S03 sigue alcanzable con el teclado.
+      // Solo opacidad (no visibility): los enlaces siguen alcanzables con el teclado.
       grupo.forEach((elemento, orden) => {
         linea.fromTo(
           elemento,

@@ -315,17 +315,20 @@ Unidades del archivo: ángulos en grados, tiempos en segundos (como GSAP). El c�
 
 | Palanca | Valor | Qué controla |
 |---|---|---|
-| `cubo.piezas.cantidad.computadora` / `.celular` | 8 / 7 | Piezas por lado |
+| `cubo.piezas.cantidad.computadora` / `.celular` | 5 / 5 | Piezas por lado |
 | `cubo.piezas.bisel` | 0,14 | Bisel, fracción del lado de la pieza |
 | `cubo.piezas.tamano` | 0,78 | Tamaño de la pieza en su espacio. 1 = se tocan |
-| `cubo.material.metalness` | 0,75 | Metal de las piezas |
-| `cubo.material.roughness` | 0,28 | Brillo de las piezas |
+| `cubo.material.metalness` | 0 | Metal de las piezas (0 = plástico) |
+| `cubo.material.roughness` | 0,7 | Brillo de las piezas (mate) |
+| `cubo.material.envMapIntensity` | 1,2 | Reflejos del estudio en las piezas |
+| `cubo.material.ior` / `.iridescence` / `.anisotropy` | 1,65 / 0,3 / 0,6 | Reflejo, tornasolado y reflejo estirado (solo computadora) |
 | `cubo.material.color` | `#d5dedd` | Metal claro |
 | `cubo.nucleo.color` | `#36dcc0` | Acento en las piezas de adentro |
-| `cubo.nucleo.luz.intensity` / `.intensityAbierto` | 8 / 48 | Luz del centro, armado y abierto |
-| `cubo.respiracion.escalaMin` | 0,55 | Tamaño mínimo de cada pieza al respirar |
-| `cubo.respiracion.periodo` | 2,86 s | Ciclo de la onda desde el centro |
-| `cubo.respiracion.amplitudGlobal` | 0,035 | Cuánto se expande el cubo entero |
+| `cubo.nucleo.luz.color` | `#d138dc` | Color de la luz del centro |
+| `cubo.nucleo.luz.intensity` / `.intensityAbierto` | 95 / 95 | Luz del centro, armado y abierto |
+| `cubo.respiracion.escalaMin` | 0,6 | Tamaño mínimo de cada pieza al respirar |
+| `cubo.respiracion.periodo` | 6,5 s | Ciclo de la onda desde el centro |
+| `cubo.respiracion.amplitudGlobal` | 0,06 | Cuánto se expande el cubo entero |
 | `cubo.respiracion.periodoGlobal` | 4,83 s | Ciclo del cubo entero |
 | `cubo.entrada.duration` / `.stagger` | 1,2 s / 0,6 s | Entrada de S01, del centro al borde |
 | `cubo.arrastre.inclinacionMax` | 63° | Tope de giro vertical |
@@ -337,7 +340,11 @@ Unidades del archivo: ángulos en grados, tiempos en segundos (como GSAP). El c�
 | `cubo.recorrido.suavizado` | 1,4 s | Cuánto tarda el cubo en alcanzar al scroll, arrancando y frenando de a poco. Más = más suave |
 | `cubo.recorrido.ease` | `'power2.inOut'` | Curva de cada tramo (ease-in-out). `'sine.inOut'` más pareja |
 | `cubo.clic.duration` / `.ease` | 1,8 s / `'power2.inOut'` | Viaje hasta S02 al hacer clic en el cubo armado |
-| `cubo.recorrido.abre` / `.pasaje` / `.cierra` | [0,85, 0,05] / [0,95, 0,05] / [0,1, 0,9] | Tramos en pantallas: se abre hacia S02, viaja a S03, se arma al salir |
+| `cubo.recorrido.abre` / `.pasaje` / `.deja` | [0,85, 0,05] / [0,95, 0,05] / [0,1, 0,9] | Tramos en pantallas: se abre hacia S02, viaja a S03, la miniatura se va al salir de S03 |
+| `cubo.recorrido.contacto` | [0,8, 0,1] | Llegada a S05: el núcleo se enciende más |
+| `cubo.armado.capas` | 5 | Capas en que se arma el cubo en S04, una por paso |
+| `cubo.nucleo.luz.extraContacto` / `cubo.nebulosa.intensidadContacto` | 1,2 / 0,6 | Núcleo más encendido en S05 |
+| `cubo.respiracion.ritmoContacto` | 1,8 | Respiración con el cursor sobre el botón de S05 |
 | `cubo.enfoque.margen` | 64 px | Aire entre el texto de S02 y las piezas |
 | `cubo.enfoque.forma` | 4 | Forma del hueco: 2 elipse, más = rectángulo redondeado |
 | `cubo.enfoque.distanciaCamara` | 1 | Tamaño del cubo abierto en S02 (menos = más grande) |
@@ -347,6 +354,11 @@ Unidades del archivo: ángulos en grados, tiempos en segundos (como GSAP). El c�
 | `cubo.nebulosa.intensidadCursor` / `.blanco` | 2,6 / 0,6 | Brillo extra con el cursor y cuánto se aclara a blanco lo más brillante |
 | `cubo.chispas.cantidad` / `.tamano` / `.intensidad` | 300 / 0,09 / 3,5 | Puntos de luz adentro, visibles por el cráter |
 | `cubo.chispas.subida` / `.vaiven` / `.blanco` | 0,12 / 0,06 / 0,55 | Velocidad, balanceo y centro blanco de las chispas |
+| `escena.luz.principal.color` / `.position` | `#6c6156` / [2,5, 8, 6] | Luz principal, cálida apagada, arriba un poco a la derecha |
+| `escena.niebla.color` | `#121616` | Color al que se funde lo lejano |
+| `escena.post.bloom.intensity` / `.luminanceThreshold` / `.radius` | 0,2 / 1 / 0,4 | Resplandor de lo que brilla (solo computadora) |
+| `escena.post.vineta.offset` / `.darkness` | 1 / 1,3 | Bordes oscuros |
+| `escena.post.grano.opacity` | 0,18 | Grano de película; quieto, no cambia |
 | `escena.grilla.celda` / `.grosor` / `.opacidad` | 64 px / 1 px / 0,07 | Grilla del fondo |
 | `escena.grilla.radio` / `.borde` / `.seguimiento` | 280 px / 0,65 / 0,12 | Círculo alrededor del cursor y cuánto lo sigue |
 | `escena.grilla.fundido` / `.sobreCubo` | 0,5 s / 0,25 | Aparece o se va, y cuánto queda encima del cubo |
@@ -391,5 +403,6 @@ Unidades del archivo: ángulos en grados, tiempos en segundos (como GSAP). El c�
 | `ui.revelar.inicio` / `.fin` | `'top 80%'` / `'top 5%'` | — | Tramo de scroll en que entra el texto de S02 y S03 |
 | `ui.revelar.y` / `.solapamiento` | 24 px / 0,55 | — | Recorrido y cuánto se pisa una línea con la siguiente |
 | `ui.revelar.ease` / `.scrub` | `'power2.inOut'` / 0,6 s | — | Curva de cada línea y cuánto tarda en alcanzar al scroll |
+| `ui.revelar.pasos.inicio` / `.fin` | `'top top'` / `'bottom bottom'` | — | Pasos de S04: entran mientras la escena está fija. El cubo arma sus capas en el mismo tramo |
 | `ui.enlace.duration` | 0,25 s | `--ui-enlace` | Subrayado de los enlaces |
 | `ui.boton.flechaX` | 6 px | `--ui-boton-flecha-x` | Avance de la flecha del botón |

@@ -3,7 +3,9 @@
  * Un solo valor de scroll, suavizado, del que salen los tramos:
  *   S01 → S02: el cubo se abre y va al centro, rodeando el texto.
  *   S02 → S03: viaja hasta el lugar de la miniatura, que aparece en el medio.
- *   Fin de S03: se vuelve a armar (cuando exista S04).
+ *   Fin de S03: la miniatura se va.
+ *   S04: se arma de abajo hacia arriba, una capa por paso (misma cuenta que el texto, lib/pasos.ts).
+ *   S05: armado entero, con el núcleo más encendido. Con el cursor sobre el botón respira más rápido.
  * Cada tramo usa la curva de controles (ease-in-out). No toca el scroll: la página baja normal
  * y el cubo la alcanza de a poco, arrancando y frenando sin tirones (un resorte sin rebote).
  * El clic en el cubo armado baja hasta S02 con ScrollToPlugin; tocar la rueda o el dedo lo corta.
@@ -41,6 +43,9 @@ function arribaEnPagina(elemento: HTMLElement): number {
 export function conectarRecorrido(cuboInicio: CuboInicio | null): () => void {
   const enfoque = document.querySelector<HTMLElement>('[data-escena="enfoque"]');
   const proyectos = document.querySelector<HTMLElement>('[data-escena="proyectos"]');
+  // S04 y S05 son opcionales: sin ellas el cubo queda abierto al final de S03.
+  const proceso = document.querySelector<HTMLElement>('[data-escena="proceso"]');
+  const contacto = document.querySelector<HTMLElement>('[data-escena="contacto"]');
   if (!enfoque || !proyectos) {
     console.error('Falta S02 o S03 en la página: el cubo no se conecta al scroll');
     return () => {};
@@ -56,12 +61,21 @@ export function conectarRecorrido(cuboInicio: CuboInicio | null): () => void {
   let finEnfoque = 0;
   let fijaProyectos = 0;
   let finProyectos = 0;
+  let fijaProceso = Number.POSITIVE_INFINITY;
+  let finProceso = Number.POSITIVE_INFINITY;
+  let fijaContacto = Number.POSITIVE_INFINITY;
   const medir = (): void => {
     alto = window.innerHeight;
     fijaEnfoque = arribaEnPagina(enfoque);
     finEnfoque = fijaEnfoque + enfoque.offsetHeight - alto;
     fijaProyectos = arribaEnPagina(proyectos);
     finProyectos = fijaProyectos + proyectos.offsetHeight - alto;
+    if (proceso) {
+      fijaProceso = arribaEnPagina(proceso);
+      finProceso = fijaProceso + proceso.offsetHeight - alto;
+    }
+    // S05 es la última: puede no llegar arriba de todo. Se toma lo que alcance el scroll.
+    if (contacto) fijaContacto = Math.min(arribaEnPagina(contacto), ScrollTrigger.maxScroll(window));
   };
 
   /** Progreso de un tramo entre dos posiciones de scroll, con la curva. */
@@ -73,7 +87,16 @@ export function conectarRecorrido(cuboInicio: CuboInicio | null): () => void {
   let suavizado = window.scrollY;
   let velocidad = 0;
   let enMarcha = false;
-  const estado: Recorrido = { apertura: 0, centrado: 0, pasaje: 0, desplazamiento: 0 };
+  const estado: Recorrido = {
+    apertura: 0,
+    aperturaPiezas: 0,
+    armado: 0,
+    centrado: 0,
+    pasaje: 0,
+    deja: 0,
+    contacto: 0,
+    desplazamiento: 0,
+  };
 
   const aplicar = (): void => {
     const scroll = suavizado;
@@ -83,14 +106,20 @@ export function conectarRecorrido(cuboInicio: CuboInicio | null): () => void {
       fijaProyectos - tramos.pasaje[0] * alto,
       fijaProyectos - tramos.pasaje[1] * alto,
     );
-    const cierra = tramo(
-      scroll,
-      finProyectos + tramos.cierra[0] * alto,
-      finProyectos + tramos.cierra[1] * alto,
-    );
-    estado.apertura = abre * (1 - cierra);
+    const deja = tramo(scroll, finProyectos + tramos.deja[0] * alto, finProyectos + tramos.deja[1] * alto);
+    // Lineal, como la línea de tiempo de los pasos: cada capa ya lleva su curva.
+    const armado = limitar((scroll - fijaProceso) / Math.max(1, finProceso - fijaProceso));
+    estado.apertura = abre * (1 - armado);
+    estado.aperturaPiezas = abre;
+    estado.armado = armado;
     estado.centrado = abre * (1 - pasaje);
     estado.pasaje = pasaje;
+    estado.deja = deja;
+    estado.contacto = tramo(
+      scroll,
+      fijaContacto - tramos.contacto[0] * alto,
+      fijaContacto - tramos.contacto[1] * alto,
+    );
     // El texto de S02 queda fijo entre fijaEnfoque y finEnfoque; antes viene de abajo y después se va.
     estado.desplazamiento =
       scroll < fijaEnfoque ? fijaEnfoque - scroll : scroll > finEnfoque ? finEnfoque - scroll : 0;
@@ -98,7 +127,7 @@ export function conectarRecorrido(cuboInicio: CuboInicio | null): () => void {
 
     const fundido = esFundido();
     raiz.style.setProperty('--fundido-cubo', fundido ? String(estado.apertura) : '0');
-    raiz.style.setProperty('--fundido', fundido ? String(pasaje) : '0');
+    raiz.style.setProperty('--fundido', fundido ? String(pasaje * (1 - deja)) : '0');
   };
   // Al pausar o reanudar, el fundido aparece o se va aunque no haya scroll.
   const dejarDeEscuchar = alCambiarMovimiento(aplicar);
@@ -109,6 +138,13 @@ export function conectarRecorrido(cuboInicio: CuboInicio | null): () => void {
     end: 'bottom 35%',
     onToggle: (trigger) => cuboInicio?.fijarRitmo(trigger.isActive ? respiracion.ritmoEnfoque : 1),
   });
+
+  // S05: con el cursor sobre el botón, el cubo respira más rápido.
+  const boton = contacto?.querySelector<HTMLElement>('[data-boton-contacto]') ?? null;
+  const alEntrarBoton = (): void => cuboInicio?.fijarRitmo(respiracion.ritmoContacto);
+  const alSalirBoton = (): void => cuboInicio?.fijarRitmo(1);
+  boton?.addEventListener('pointerenter', alEntrarBoton);
+  boton?.addEventListener('pointerleave', alSalirBoton);
 
   const alCuadro = (_tiempo: number, deltaMs: number): void => {
     const objetivo = window.scrollY;
@@ -177,6 +213,8 @@ export function conectarRecorrido(cuboInicio: CuboInicio | null): () => void {
 
   return () => {
     ritmo.kill();
+    boton?.removeEventListener('pointerenter', alEntrarBoton);
+    boton?.removeEventListener('pointerleave', alSalirBoton);
     gsap.ticker.remove(alCuadro);
     window.removeEventListener('scroll', alScrollear);
     viaje?.kill();

@@ -17,11 +17,13 @@ import {
   Quaternion,
   RepeatWrapping,
   Vector3,
+  type Texture,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { cubo as controlesCubo } from '../config/controles';
+import { progresoLinea } from '../lib/pasos';
 
-const { piezas, material, nucleo, respiracion, entrada, apertura, cursor, enfoque } = controlesCubo;
+const { piezas, material, nucleo, respiracion, entrada, apertura, cursor, enfoque, armado } = controlesCubo;
 const VUELTA = Math.PI * 2;
 const RADIANES = Math.PI / 180;
 const GIRO_X = apertura.giro[0] * RADIANES;
@@ -97,8 +99,12 @@ export interface EstadoCubo {
   segundos: number;
   /** De 0 a 1: las piezas crecen desde el centro. 1 es el cubo armado. */
   entrada: number;
-  /** De 0 a 1: las piezas se separan, giran y el núcleo desaparece. */
+  /** De 0 a 1: cuánto está abierto el cubo en conjunto (luz, respiración, cursor). */
   apertura: number;
+  /** De 0 a 1: la apertura de cada pieza antes de volver a armarse por capas. */
+  aperturaPiezas: number;
+  /** De 0 a 1: S04 arma el cubo de abajo hacia arriba, una capa por paso. */
+  armado: number;
   recorte: Recorte | null;
   hueco: Hueco | null;
   /** Punto donde el rayo del cursor entra al cubo, en coordenadas del cubo. */
@@ -125,6 +131,8 @@ export class Cubo {
   private readonly distancias: Float32Array;
   private readonly esBorde: Uint8Array;
   private readonly azar: Float32Array;
+  /** Capa de cada pieza para el armado de S04: 0 abajo. */
+  private readonly capa: Uint8Array;
   private readonly distanciaMaxima: number;
 
   private readonly matriz = new Matrix4();
@@ -158,13 +166,17 @@ export class Cubo {
       metalness: material.metalness,
       roughness: material.roughness,
       roughnessMap: this.cepillado,
+      envMapIntensity: material.envMapIntensity,
     };
-    // En computadora, una capa de barniz encima del metal: reflejos más definidos.
+    // En computadora, barniz, tornasolado y reflejo estirado: más caros, más definidos.
     this.material = conMaterialFisico
       ? new MeshPhysicalMaterial({
           ...base,
           clearcoat: material.clearcoat,
           clearcoatRoughness: material.clearcoatRoughness,
+          ior: material.ior,
+          iridescence: material.iridescence,
+          anisotropy: material.anisotropy,
         })
       : new MeshStandardMaterial(base);
     this.malla = new InstancedMesh(this.geometria, this.material, this.cantidad);
@@ -176,6 +188,7 @@ export class Cubo {
     this.distancias = new Float32Array(this.cantidad);
     this.esBorde = new Uint8Array(this.cantidad);
     this.azar = new Float32Array(this.cantidad);
+    this.capa = new Uint8Array(this.cantidad);
 
     const metal = new Color(material.color);
     const acento = new Color(nucleo.color);
@@ -197,6 +210,7 @@ export class Cubo {
           this.distancias[indice] = distancia;
           this.esBorde[indice] = borde ? 1 : 0;
           this.azar[indice] = Math.random();
+          this.capa[indice] = Math.floor((j * armado.capas) / porLado);
           distanciaMaxima = Math.max(distanciaMaxima, distancia);
 
           // Afuera metal; adentro se mezcla con el acento según la cercanía al centro.
@@ -228,7 +242,7 @@ export class Cubo {
     const escalonado = Math.min(1, entrada.stagger / entrada.duration);
     const tramoPieza = Math.max(1e-6, 1 - escalonado);
     const tramoApertura = Math.max(1e-6, 1 - apertura.escalonado);
-    const abierto = progresoApertura > 0;
+    const abierto = estado.aperturaPiezas > 0 && progresoApertura > 0;
     // El cursor solo mueve el cubo armado.
     const fuerzaCursor = suavizar(estado.fuerzaCursor) * (1 - suavizar(progresoApertura));
     const conCursor = fuerzaCursor > 0.001;
@@ -297,10 +311,13 @@ export class Cubo {
         this.giro.set(giroCrater, giroCrater * 0.7, 0);
         rotacion = this.rotacion.setFromEuler(this.giro);
       }
-      if (abierto) {
+      // Su propia apertura: en S04 su capa vuelve a armarse cuando entra su paso.
+      const armada = suavizar(progresoLinea(estado.armado, this.capa[indice] ?? 0, armado.capas));
+      const progresoPieza = abierto ? estado.aperturaPiezas * (1 - armada) : 0;
+      if (progresoPieza > 0) {
         // Cada pieza arranca en su momento: el cubo se abre de a poco, no en bloque.
         const propio = suavizar(
-          limitar((progresoApertura - azar * apertura.escalonado) / tramoApertura, 0, 1),
+          limitar((progresoPieza - azar * apertura.escalonado) / tramoApertura, 0, 1),
         );
         const alejar = DISTANCIA_MIN - 1 + azar * (DISTANCIA_MAX - DISTANCIA_MIN);
         this.posicion.multiplyScalar(1 + propio * alejar);
@@ -322,7 +339,7 @@ export class Cubo {
             // r' = (r^n + 1)^(1/n): nada queda adentro y lo de lejos casi no se mueve.
             // El hueco se libera antes que la apertura: cuando el cubo va por la mitad, ya no
             // queda ninguna pieza adentro, aunque todavía no se haya separado del todo.
-            const peso = suavizar(limitar(Math.max(propio, progresoApertura) * 2, 0, 1));
+            const peso = suavizar(limitar(Math.max(propio, progresoPieza) * 2, 0, 1));
             const forma = enfoque.forma;
             const dx = (pantallaX - hueco.x) / hueco.mitadAncho;
             const dy = (pantallaY - hueco.y) / hueco.mitadAlto;
@@ -359,6 +376,15 @@ export class Cubo {
       this.malla.setMatrixAt(indice, this.matriz);
     }
     this.malla.instanceMatrix.needsUpdate = true;
+  }
+
+  /**
+   * Reflejos del estudio propios del material. Con el entorno de la escena, three usa
+   * `scene.environmentIntensity` y no la del material: así vale `material.envMapIntensity`.
+   */
+  usarEntorno(textura: Texture): void {
+    this.material.envMap = textura;
+    this.material.needsUpdate = true;
   }
 
   soltar(): void {

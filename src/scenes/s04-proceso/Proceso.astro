@@ -1,0 +1,135 @@
+---
+import Etiqueta from '../../components/Etiqueta.astro';
+
+const pasos = [
+  { titulo: 'Estrategia.', texto: 'Qué tiene que decir tu marca y a quién.' },
+  { titulo: 'Idea.', texto: 'Te muestro conceptos y elegís uno.' },
+  { titulo: 'Guion y diseño.', texto: 'Escenas, textos e imágenes, cerrados antes de programar.' },
+  { titulo: 'Prueba.', texto: 'Ves el hero funcionando en tu teléfono antes de construir el resto.' },
+  {
+    titulo: 'Desarrollo.',
+    texto: 'El sitio completo, rápido y con versión quieta para quien prefiere sin movimiento.',
+  },
+];
+---
+
+{/* S04: el cubo se vuelve a armar de abajo hacia arriba, una capa por paso (escena/recorrido.ts).
+    La escena queda fija mientras entran los pasos; cada uno suma una capa. */}
+<section class="proceso" id="proceso" aria-labelledby="titulo-proceso" data-escena="proceso">
+  <div class="fijo" data-fijo>
+    {/* Lugar del cubo en S04: a la derecha, arriba en el celular. escena/inicio.ts lo mide y lleva el cubo hasta acá. */}
+    <div class="lugar" data-lugar-proceso aria-hidden="true"></div>
+    <div class="texto">
+      <Etiqueta texto="Proceso" data-revela />
+      <h2 id="titulo-proceso" data-revela>Cada etapa se aprueba <em>antes de la siguiente</em></h2>
+      <ol data-revela-pasos>
+        {
+          pasos.map(({ titulo, texto }) => (
+            <li data-revela>
+              <strong>{titulo}</strong> {texto}
+            </li>
+          ))
+        }
+      </ol>
+    </div>
+  </div>
+</section>
+
+<style>
+  /* Una pantalla para llegar y dos fijas mientras entran los cinco pasos. */
+  .proceso {
+    min-height: 300vh;
+    pointer-events: none;
+  }
+
+  /* Celular: el cubo arriba, el texto abajo, como en S01. */
+  .fijo {
+    position: sticky;
+    top: 0;
+    display: grid;
+    grid-template-columns: repeat(var(--columnas), 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    column-gap: var(--separacion-columnas);
+    height: 100svh;
+    padding: 24px var(--margen) 10svh;
+  }
+
+  .lugar {
+    grid-row: 1;
+    grid-column: 1 / -1;
+    min-height: 0;
+  }
+
+  .texto {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    grid-row: 2;
+    grid-column: 1 / -1;
+    pointer-events: auto;
+  }
+
+  h2 {
+    max-width: 14ch;
+    margin: 12px 0 16px;
+  }
+
+  ol {
+    display: grid;
+    gap: 8px;
+    max-width: 34em;
+    padding: 0;
+    list-style: none;
+    counter-reset: paso;
+  }
+
+  li {
+    padding-top: 8px;
+    border-top: 1px solid color-mix(in srgb, var(--texto-2) 30%, transparent);
+    color: var(--texto-2);
+    counter-increment: paso;
+  }
+
+  li::before {
+    margin-right: 8px;
+    color: var(--texto-2);
+    content: counter(paso) '.';
+    font-variant-numeric: tabular-nums;
+  }
+
+  strong {
+    color: var(--texto);
+    font-weight: 500;
+  }
+
+  /* Computadora: texto en las columnas 1 a 6 y el cubo en las 7 a 12. */
+  @media (min-width: 1024px) {
+    .fijo {
+      grid-template-rows: 1fr;
+      padding-block: 96px;
+    }
+
+    .lugar {
+      grid-row: 1;
+      grid-column: 7 / -1;
+    }
+
+    .texto {
+      grid-row: 1;
+      grid-column: 1 / 7;
+      align-self: center;
+    }
+
+    h2 {
+      margin: 16px 0 32px;
+    }
+
+    ol {
+      gap: 14px;
+    }
+
+    li {
+      padding-top: 14px;
+    }
+  }
+</style>

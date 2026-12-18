@@ -5,6 +5,8 @@
  * Con mouse, una grilla en el fondo aparece alrededor del cursor.
  * S02: se abre, va al centro y rodea el texto. Respira más lento.
  * S03: viaja hasta el lugar de la miniatura y la rodea.
+ * S04: la miniatura se va y el cubo se arma de abajo hacia arriba, una capa por paso.
+ * S05: armado entero, con el núcleo más encendido.
  * Quieto (pausa o movimiento reducido): armado, sin respirar ni girar solo. El arrastre y el
  * recorrido siguen respondiendo, y solo se dibuja mientras algo cambia.
  */
@@ -18,7 +20,7 @@ import { cubo } from '../config/controles';
 import { Escena, type Zona } from './escena';
 import { alCambiarMovimiento, esFundido, estaQuieto } from '../lib/movimiento';
 
-const { piezas, arrastre, entrada, respiracion, apertura, cursor, enfoque } = cubo;
+const { piezas, arrastre, entrada, respiracion, apertura, cursor, enfoque, nucleo, nebulosa: controlesNebulosa } = cubo;
 /** Mismo corte que la grilla de 12 columnas en tokens.css. */
 const CONSULTA_COMPUTADORA = '(min-width: 1024px)';
 const CONSULTA_CURSOR = '(hover: hover) and (pointer: fine)';
@@ -61,12 +63,20 @@ export interface OpcionesInicio {
 
 /** Lo que maneja el scroll. Todo de 0 a 1, ya suavizado. */
 export interface Recorrido {
-  /** 0 armado, 1 abierto. */
+  /** 0 armado, 1 abierto. En conjunto: en S04 baja a medida que se arman las capas. */
   apertura: number;
+  /** Apertura de cada pieza antes del armado de S04. */
+  aperturaPiezas: number;
+  /** 0 a 1: S04 arma el cubo de abajo hacia arriba. */
+  armado: number;
   /** 0 en su zona, 1 en el centro de la pantalla (S02). */
   centrado: number;
   /** 0 rodea el texto de S02, 1 rodea la miniatura de S03. */
   pasaje: number;
+  /** 0 a 1: S03 termina, la miniatura se va y el hueco se cierra. */
+  deja: number;
+  /** 0 a 1: llegada a S05, el núcleo se enciende más. */
+  contacto: number;
   /** Píxeles que el texto de S02 está corrido de su lugar fijo (positivo, más abajo). */
   desplazamiento: number;
 }
@@ -93,17 +103,25 @@ function medirZona(lugar: HTMLElement): Zona {
   return { x: rect.left, y: rect.top + window.scrollY, ancho: rect.width, alto: rect.height };
 }
 
-/** Rectángulo del texto de S02 con su escena fija arriba de todo, en píxeles de la pantalla. */
-function medirTexto(texto: HTMLElement): Zona {
-  const fijo = texto.closest<HTMLElement>('[data-fijo]') ?? texto;
-  const rectTexto = texto.getBoundingClientRect();
-  const rectFijo = fijo.getBoundingClientRect();
-  return {
-    x: rectTexto.left,
-    y: rectTexto.top - rectFijo.top,
-    ancho: rectTexto.width,
-    alto: rectTexto.height,
-  };
+/**
+ * Rectángulo de un elemento con su escena arriba de todo (fija, o llegada al tope),
+ * en píxeles de la pantalla. Sirve para el texto de S02 y el lugar del cubo en S04 y S05.
+ */
+function medirEnEscena(elemento: HTMLElement): Zona {
+  const contenedor =
+    elemento.closest<HTMLElement>('[data-fijo]') ?? elemento.closest<HTMLElement>('[data-escena]') ?? elemento;
+  const rect = elemento.getBoundingClientRect();
+  const rectContenedor = contenedor.getBoundingClientRect();
+  return { x: rect.left, y: rect.top - rectContenedor.top, ancho: rect.width, alto: rect.height };
+}
+
+/** Mezcla dos zonas en `destino`. */
+function mezclarZona(desde: Zona, hasta: Zona, t: number, destino: Zona): Zona {
+  destino.x = desde.x + (hasta.x - desde.x) * t;
+  destino.y = desde.y + (hasta.y - desde.y) * t;
+  destino.ancho = desde.ancho + (hasta.ancho - desde.ancho) * t;
+  destino.alto = desde.alto + (hasta.alto - desde.alto) * t;
+  return destino;
 }
 
 /** Contador de cuadros por segundo, solo con ?fps en la dirección. Para medir en equipos reales. */
@@ -157,6 +175,7 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
       esComputadora ? piezas.segmentosBisel.computadora : piezas.segmentosBisel.celular,
       esComputadora,
     );
+    cuboMalla.usarEntorno(escena.entorno);
     miniatura = new Miniatura(
       opciones.imagen,
       esComputadora ? opciones.video : opciones.videoCelular,
@@ -190,8 +209,25 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
   let segundos = 0;
   let ritmo = 1;
   let ritmoObjetivo = 1;
-  let recorrido: Recorrido = { apertura: 0, centrado: 0, pasaje: 0, desplazamiento: 0 };
-  let zona: Zona = medirZona(lugar);
+  let recorrido: Recorrido = {
+    apertura: 0,
+    aperturaPiezas: 0,
+    armado: 0,
+    centrado: 0,
+    pasaje: 0,
+    deja: 0,
+    contacto: 0,
+    desplazamiento: 0,
+  };
+  // Lugar del cubo en cada escena. S04 y S05 marcan el suyo: en el celular el texto es más alto
+  // y el cubo tiene que achicarse para no taparlo. En computadora coinciden con el de S01.
+  const lugarProceso = document.querySelector<HTMLElement>('[data-lugar-proceso]');
+  const lugarContacto = document.querySelector<HTMLElement>('[data-lugar-contacto]');
+  let zonaInicio: Zona = medirZona(lugar);
+  let zonaProceso: Zona = zonaInicio;
+  let zonaContacto: Zona = zonaInicio;
+  const zona: Zona = { ...zonaInicio };
+  const zonaIntermedia: Zona = { ...zonaInicio };
   let texto: Zona | null = null;
   let inclinacion = INCLINACION_INICIAL;
   let rotacion = ROTACION_INICIAL;
@@ -228,6 +264,8 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
     segundos: 0,
     entrada: 1,
     apertura: 0,
+    aperturaPiezas: 0,
+    armado: 0,
     recorte: null as Recorte | null,
     hueco: null as Hueco | null,
     cursor: cursorSuave,
@@ -238,10 +276,18 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
   const recorte: Recorte = { eje: esComputadora ? 'x' : 'y', limite: 0, peso: 0 };
   const hueco: Hueco = { x: 0, y: 0, mitadAncho: 1, mitadAlto: 1 };
 
+  /** Lugar del cubo para el recorrido actual: de S01 al de S04 al irse S03, y al de S05 al llegar. */
+  const ubicarZona = (): Zona => {
+    mezclarZona(zonaInicio, zonaProceso, recorrido.deja, zonaIntermedia);
+    return mezclarZona(zonaIntermedia, zonaContacto, recorrido.contacto, zona);
+  };
+
   const encuadrar = (): void => {
-    zona = medirZona(lugar);
-    texto = opciones.textoEnfoque ? medirTexto(opciones.textoEnfoque) : null;
-    escena.encuadrar(canvas.clientWidth, canvas.clientHeight, zona);
+    zonaInicio = medirZona(lugar);
+    zonaProceso = lugarProceso ? medirEnEscena(lugarProceso) : zonaInicio;
+    zonaContacto = lugarContacto ? medirEnEscena(lugarContacto) : zonaProceso;
+    texto = opciones.textoEnfoque ? medirEnEscena(opciones.textoEnfoque) : null;
+    escena.encuadrar(canvas.clientWidth, canvas.clientHeight, ubicarZona());
     grilla?.encuadrar(canvas.clientHeight, escena.pixeles);
     pedirCuadro();
   };
@@ -276,9 +322,11 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
     const t = texto ? recorrido.pasaje : 1;
     hueco.x = interpolar(textoX, 0, t);
     hueco.y = interpolar(textoY, 0, t);
-    hueco.mitadAncho = interpolar(textoMitadAncho, miniaturaMitadAncho, t);
-    hueco.mitadAlto = interpolar(textoMitadAlto, miniaturaMitadAlto, t);
-    estadoCubo.hueco = abierta > 0 ? hueco : null;
+    // Al irse la miniatura el hueco se cierra: las piezas sueltas vuelven a ocupar el centro.
+    const cierre = 1 - recorrido.deja;
+    hueco.mitadAncho = Math.max(DIFERENCIA_MINIMA, interpolar(textoMitadAncho, miniaturaMitadAncho, t) * cierre);
+    hueco.mitadAlto = Math.max(DIFERENCIA_MINIMA, interpolar(textoMitadAlto, miniaturaMitadAlto, t) * cierre);
+    estadoCubo.hueco = abierta > 0 && recorrido.deja < 1 ? hueco : null;
 
     // Computadora: el texto está a la izquierda de la zona. Celular: abajo.
     recorte.limite = esComputadora
@@ -364,26 +412,37 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
     const fundido = esFundido();
     const abierta = fundido ? 0 : recorrido.apertura;
     const pasaje = fundido ? 0 : recorrido.pasaje;
+    // La miniatura se ve desde el pasaje a S03 hasta que S03 termina.
+    const conMiniatura = pasaje * (1 - recorrido.deja);
 
     avanzar(dtMs, quieto);
+    escena.fijarZona(ubicarZona());
     escena.centrar(fundido ? 0 : recorrido.centrado);
     ubicarEnPantalla(abierta);
     estadoCubo.segundos = segundos;
     estadoCubo.entrada = quieto ? 1 : progresoEntrada(ahora);
     estadoCubo.apertura = abierta;
+    estadoCubo.aperturaPiezas = fundido ? 0 : recorrido.aperturaPiezas;
+    estadoCubo.armado = recorrido.armado;
     estadoCubo.fuerzaCursor = fuerzaCursor;
     estadoCubo.profundidad = escena.distanciaCamara;
     cuboMalla.actualizar(estadoCubo);
 
     // El cursor enciende el interior solo con el cubo armado: abierto ya está a la vista.
     const interior = suavizar(fuerzaCursor) * (1 - suavizar(abierta));
-    nebulosa.actualizar(segundos, abierta, abierta * pasaje, escena.orientacionCamara, interior);
+    const extraNebulosa =
+      controlesNebulosa.intensidadCursor * interior + controlesNebulosa.intensidadContacto * recorrido.contacto;
+    nebulosa.actualizar(segundos, abierta, abierta * conMiniatura, escena.orientacionCamara, extraNebulosa);
     chispas?.actualizar(segundos, interior, escena.escalaPuntos);
     escena.mirarCamara(miniatura.malla);
-    miniatura.actualizar(pasaje, escalaMiniatura);
-    escena.iluminarNucleo(abierta, fuerzaCursor * cursor.luz);
-    actualizarVideo(quieto, pasaje);
-    escena.dibujar();
+    miniatura.actualizar(conMiniatura, escalaMiniatura);
+    escena.iluminarNucleo(
+      abierta,
+      fuerzaCursor * cursor.luz + recorrido.contacto * nucleo.luz.extraContacto,
+    );
+    actualizarVideo(quieto, conMiniatura);
+    // Quieto, el grano no cambia entre cuadros.
+    escena.dibujar(quieto ? 0 : segundos);
 
     const conInercia =
       Math.abs(velocidadRotacion) > VELOCIDAD_MINIMA ||
@@ -405,6 +464,9 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
   function pedirCuadro(): void {
     if (cuadro === 0 && !document.hidden) cuadro = requestAnimationFrame(dibujarCuadro);
   }
+
+  /** El clic en el cubo lleva a S02 solo desde S01: más abajo el cubo ya pasó por ahí. */
+  const enS01 = (): boolean => recorrido.apertura < ARMADO_HASTA && recorrido.pasaje < ARMADO_HASTA;
 
   const enCanvas = (evento: PointerEvent): { x: number; y: number; ancho: number; alto: number } => {
     const rect = canvas.getBoundingClientRect();
@@ -463,7 +525,7 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
       }
       if (sobreCubo !== antes || sobreCubo) pedirCuadro();
       // La miniatura y el cubo armado son clicables: la mano en lugar de la de arrastrar.
-      const cuboClicable = sobreCubo && accionCubo !== null && recorrido.apertura < ARMADO_HASTA;
+      const cuboClicable = sobreCubo && accionCubo !== null && enS01();
       canvas.classList.toggle('sobre-enlace', encima || cuboClicable);
     }
     if (!puntero || evento.pointerId !== puntero.id) return;
@@ -497,7 +559,7 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
     // Un clic (no un arrastre) sobre la miniatura abre el proyecto; sobre el cubo armado, baja a S02.
     if (tocaMiniatura(evento)) {
       window.location.assign(opciones.enlace);
-    } else if (accionCubo && recorrido.apertura < ARMADO_HASTA && tocaCubo(evento)) {
+    } else if (accionCubo && enS01() && tocaCubo(evento)) {
       accionCubo();
     }
   };
@@ -525,6 +587,8 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
   observadorTamano.observe(canvas);
   observadorTamano.observe(lugar);
   if (opciones.textoEnfoque) observadorTamano.observe(opciones.textoEnfoque);
+  if (lugarProceso) observadorTamano.observe(lugarProceso);
+  if (lugarContacto) observadorTamano.observe(lugarContacto);
   // El lugar del cubo depende del alto del texto: se mide de nuevo con las fuentes cargadas.
   document.fonts.ready.then(encuadrar, (error: unknown) => {
     console.warn('No se pudo esperar la carga de las fuentes', error);

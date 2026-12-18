@@ -10,8 +10,8 @@
 export const cubo = {
   piezas: {
     cantidad: {
-      computadora: 8, // 5–17 · piezas por lado (8 = 512 piezas). Menos si no llega a 60 cuadros
-      celular: 7, // 5–13 · piezas por lado (7 = 343 piezas). Menos si no llega a 30 cuadros
+      computadora: 5, // 3–17 · piezas por lado (5 = 125 piezas). Menos si no llega a 60 cuadros
+      celular: 5, // 3–13 · piezas por lado (5 = 125 piezas). Menos si no llega a 30 cuadros
     },
     lado: 2.4, // 1–4 · unidades de escena entre las piezas de las puntas
     tamano: 0.78, // 0,3–1 · fracción del espacio de cada pieza. 1 = se tocan
@@ -24,11 +24,15 @@ export const cubo = {
 
   material: {
     color: '#d5dedd', // hex · metal claro de las piezas exteriores
-    metalness: 0.75, // 0–1 · 0 plástico, 1 metal
-    roughness: 0.28, // 0–1 · 0 espejo, 1 mate
+    metalness: 0, // 0–1 · 0 plástico, 1 metal
+    roughness: 0.7, // 0–1 · 0 espejo, 1 mate
+    envMapIntensity: 1.2, // 0–3 · cuánto refleja el estudio
     clearcoat: 0.35, // 0–1 · capa de barniz encima del metal. Solo en computadora
     clearcoatRoughness: 0.18, // 0–1 · brillo de esa capa
-    cepillado: 0.35, // 0–1 · marcas de metal cepillado en la rugosidad. 0 = liso
+    ior: 1.65, // 1–2,33 · índice de refracción: cambia la fuerza del reflejo. Solo en computadora
+    iridescence: 0.3, // 0–1 · tornasolado tipo burbuja de jabón. Solo en computadora
+    anisotropy: 0.6, // 0–1 · reflejo estirado, como metal cepillado. Solo en computadora
+    cepillado: 1, // 0–1 · marcas de metal cepillado en la rugosidad. 0 = liso
     variacionTono: 0.035, // 0–0,15 · diferencia de luminosidad entre piezas. 0 = todas iguales
   },
 
@@ -38,22 +42,24 @@ export const cubo = {
     radio: 2.08, // 0,5–3 · unidades · distancia al centro donde la mezcla se apaga
     luz: {
       color: '#36dcc0', // hex · luz que sale del centro
-      intensity: 8, // 0–100 · con el cubo armado
-      intensityAbierto: 48, // 0–100 · con el cubo abierto (S03)
+      intensity: 25, // 0–150 · con el cubo armado
+      intensityAbierto: 95, // 0–150 · con el cubo abierto (S03)
+      extraContacto: 1.2, // 0–3 · fracción que se suma en S05. 1 = el doble
       distance: 9, // 0–20 · unidades · alcance
       decay: 1.4, // 0–2 · caída con la distancia. 2 = físico
     },
   },
 
   respiracion: {
-    escalaMin: 0.55, // 0–1 · tamaño mínimo de cada pieza (1 = sin respiración)
-    periodo: 2.86, // 1–8 s · ciclo de la onda que sale del centro
+    escalaMin: 0.6, // 0–1 · tamaño mínimo de cada pieza (1 = sin respiración)
+    periodo: 6.5, // 1–10 s · ciclo de la onda que sale del centro
     retrasoPorDistancia: 3.2, // 0–6 · rad por unidad · cuánto se atrasa la onda hacia afuera
     desfaseAzar: 0.6, // 0–2 · rad · desorden entre piezas. 0 = mecánico
     escalaInterior: 0.85, // 0,5–1 · las piezas de adentro son un poco más chicas
-    amplitudGlobal: 0.035, // 0–0,1 · fracción · cuánto se expande el cubo entero
+    amplitudGlobal: 0.06, // 0–0,2 · fracción · cuánto se expande el cubo entero
     periodoGlobal: 4.83, // 2–10 s · ciclo del cubo entero
     ritmoEnfoque: 0.5, // 0,2–1 · velocidad de la respiración en S02. 0,5 = la mitad de rápido
+    ritmoContacto: 1.8, // 1–3 · con el cursor sobre el botón de S05. 2 = el doble de rápido
     cambioRitmo: 1.2, // 0,3–3 s · cuánto tarda en pasar de un ritmo al otro
   },
 
@@ -80,7 +86,7 @@ export const cubo = {
   cursor: {
     // Cráter: el cubo armado se abre donde está el cursor y deja ver el interior.
     // No hay en el celular ni quieto.
-    radio: 1.4, // 0,3–2 · unidades · ancho del cráter en la superficie
+    radio: 2, // 0,3–2 · unidades · ancho del cráter en la superficie
     profundidad: 1.8, // 0,3–2,5 · unidades desde la superficie · hasta dónde llega. 1,4 ≈ el centro
     firme: 0.65, // 0–1 · fracción de la profundidad abierta del todo; el resto se cierra de a poco
     cono: 0.3, // 0–1 · cuánto se angosta hacia adentro. 0 = túnel recto
@@ -88,7 +94,7 @@ export const cubo = {
     salida: 0.45, // 0–1,5 · unidades · cuánto saltan hacia la cámara, como si estallaran
     achicar: 0.85, // 0–1 · cuánto se achican las piezas del cráter. 1 = desaparecen
     giro: 110, // 0–180 ° · giro de las piezas que se corren
-    luz: 1.6, // 0–3 · cuánto se enciende el núcleo con el cursor encima
+    luz: 0.2, // 0–3 · cuánto se enciende el núcleo con el cursor encima
     suavizado: 0.09, // 0,01–1 · por cuadro · 1 = sigue al cursor sin retardo
   },
 
@@ -116,6 +122,7 @@ export const cubo = {
     escalaRuido: 2.4, // 0,5–6 · tamaño de las nubes. Más = más chicas
     contraste: 0.55, // 0–1 · cuánto se recortan las nubes. Más = más huecos oscuros
     intensidadCursor: 2.6, // 0–4 · cuánto sube con el cursor encima del cubo armado
+    intensidadContacto: 0.6, // 0–2 · cuánto sube en S05, con el núcleo más encendido
     blanco: 0.6, // 0–1 · cuánto se aclara hacia blanco lo más brillante. 0 = solo acento
   },
 
@@ -125,7 +132,9 @@ export const cubo = {
     ease: 'power2.inOut', // curva GSAP de cada tramo. 'sine.inOut' más pareja, 'power3.inOut' más marcada
     abre: [0.85, 0.05], // pantallas antes de que S02 quede fija: empieza y termina de abrirse y centrarse
     pasaje: [0.95, 0.05], // pantallas antes de que S03 quede fija: el cubo viaja hacia la miniatura
-    cierra: [0.1, 0.9], // pantallas después de que S03 termina: se vuelve a armar (cuando exista S04)
+    deja: [0.1, 0.9], // pantallas después de que S03 termina: la miniatura se va y el hueco se cierra
+    contacto: [0.8, 0.1], // pantallas antes de que S05 llegue arriba: el núcleo se enciende más
+    // El armado de S04 no tiene tramo propio: sigue a los pasos (ui.revelar.pasos), capa por paso.
   },
 
   clic: {
@@ -139,6 +148,11 @@ export const cubo = {
     margen: 64, // 0–160 px · aire entre el texto y las piezas
     forma: 4, // 2–8 · 2 = elipse, más = rectángulo redondeado
     distanciaCamara: 1, // 0,6–1,6 · veces la distancia de S01. Menos = el cubo abierto se ve más grande
+  },
+
+  armado: {
+    // S04: el cubo se vuelve a armar de abajo hacia arriba, una capa por paso.
+    capas: 5, // 1–8 · una por paso de S04
   },
 
   apertura: {
@@ -182,9 +196,9 @@ export const escena = {
       intensity: 0.12, // 0–2 · relleno parejo. Mucho = escena chata
     },
     principal: {
-      color: '#fff4e8', // hex · cálida
+      color: '#6c6156', // hex · cálida y apagada
       intensity: 2.6, // 0–10
-      position: [-5, 8, 6], // [x, y, z] · arriba a la izquierda
+      position: [2.5, 8, 6], // [x, y, z] · arriba, un poco a la derecha
     },
     contraluz: {
       color: '#dfe8ff', // hex · fría, separa las aristas del fondo
@@ -229,8 +243,26 @@ export const escena = {
   },
 
   niebla: {
+    color: '#121616', // hex · color al que se funde lo lejano
     near: 12, // 0–50 · unidades · donde empieza
     far: 30, // 0–80 · unidades · donde tapa todo
+  },
+
+  post: {
+    // Efectos sobre la imagen ya dibujada.
+    bloom: {
+      intensity: 0.2, // 0–3 · resplandor de lo que brilla
+      luminanceThreshold: 1, // 0–1 · desde qué brillo resplandece. 1 = solo luces y nebulosa
+      radius: 0.4, // 0–1 · cuánto se abre el resplandor
+      celular: false, // sí / no · en el celular cuesta mucho
+    },
+    vineta: {
+      offset: 1, // 0–2 · dónde empieza a oscurecer. Más = más cerca del centro
+      darkness: 1.3, // 0–2 · cuánto oscurece los bordes
+    },
+    grano: {
+      opacity: 0.18, // 0–0,3 · textura de película. Quieto, no cambia
+    },
   },
 
   grilla: {
@@ -265,6 +297,11 @@ export const ui = {
     fin: 'top 5%', // ScrollTrigger · cuando la escena está por quedar fija: ya se ve todo
     y: 24, // 0–48 px · recorrido de abajo hacia arriba
     solapamiento: 0.55, // 0–1 · cuánto se pisa una línea con la siguiente. 0 = de a una, 1 = todas juntas
+    pasos: {
+      // Pasos de S04: entran de a uno mientras la escena está fija, y cada uno arma una capa del cubo.
+      inicio: 'top top', // ScrollTrigger · S04 queda fija
+      fin: 'bottom bottom', // ScrollTrigger · S04 deja de estar fija
+    },
     ease: 'power2.inOut', // curva GSAP de cada línea
     scrub: 0.6, // true · 0–2 s · cuánto tarda en alcanzar al scroll
   },

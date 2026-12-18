@@ -1,12 +1,12 @@
 # Estado: Damian Larocca, portfolio
 
-**Actualizado:** 2026-12-18 · **Etapa:** S01, S02 y S03 listos para el Gate P
+**Actualizado:** 2026-12-18 · **Etapa:** Gate P aprobado por ahora · S04 y S05 listos para revisar
 
 ## Ahora
 
 El inicio tiene S01, S02 y S03 sobre un solo cubo. En S01 reacciona al cursor. Al llegar a S02 se abre, va al centro y rodea el texto; en S03 viaja con ease-in-out hasta la miniatura y la rodea, con la nebulosa `acento` detrás. Materiales nuevos: estudio con paneles, contraluz, barniz y cepillado. V01 corre con el cursor encima (en el celular, solo). Pausa, movimiento reducido (fundidos) y sin WebGL resueltos. JS total: 188 KB comprimido (tope: 250); GSAP baja aparte. Con `?fps` en la dirección aparece un contador de cuadros para medir en equipos reales.
 
-**Próxima acción:** Damian prueba el Gate P en su computadora y en un teléfono real (`npm run dev:celular`).
+**Próxima acción:** Damian revisa S04 y S05 (`npm run dev`, y `npm run dev:celular` en el teléfono). Después, la página de Caudal: faltan las capturas en video de P04.
 **Trabado por:** nada.
 
 ## Gates
@@ -17,7 +17,7 @@ El inicio tiene S01, S02 y S03 sobre un solo cubo. En S01 reacciona al cursor. A
 | B1. Dirección creativa | Aprobado (v2, “Cubo”) | 2026-12-17 |
 | B2. Guion, diseño y arquitectura | Aprobado como base (v2) | 2026-12-17 |
 | 0. Instalación | Aprobado (v2: suma Three.js y cambia fuentes) | 2026-12-17 |
-| P. Prueba | Pendiente | |
+| P. Prueba | Aprobado por ahora | 2026-12-18 |
 
 ## Escenas
 
@@ -26,7 +26,9 @@ El inicio tiene S01, S02 y S03 sobre un solo cubo. En S01 reacciona al cursor. A
 | S01 Hero | Listo para revisar | A02 lista (`public/a02-cubo.jpg`) | Simulado, falta teléfono real | Sí |
 | S02 Enfoque | Listo para revisar | No lleva | Simulado, falta teléfono real | Sí |
 | S03 Proyectos | Listo para revisar | A01 y V01 listos | Simulado, falta teléfono real | Sí (fundido a A01) |
-| S04, S05 y página de Caudal | No empezar antes del Gate P | | | |
+| S04 Proceso | Listo para revisar | No lleva | Simulado, falta teléfono real | Sí (fundido al cubo armado) |
+| S05 Contacto | Listo para revisar | No lleva | Simulado, falta teléfono real | Sí |
+| Página de Caudal | Sin empezar: faltan videos de P04 y datos de P05 | | | |
 
 ## Probado y sin probar
 
@@ -62,6 +64,8 @@ El inicio tiene S01, S02 y S03 sobre un solo cubo. En S01 reacciona al cursor. A
 | 2026-12-18 | Apertura más suave: scrub 1,6 s, curva `sine.inOut` y piezas desfasadas (`escalonado` 0,4) | Pedido de Damian. Sin tocar el scroll: la apertura alcanza a la página de a poco |
 | 2026-12-18 | V01: con cursor corre mientras está encima; con el dedo corre solo al abrirse | SCENES pide cursor encima; en el celular no hay “encima” y V01 nunca se vería |
 | 2026-12-18 | ~~El texto de S02 y S03 entra en 0,9 s con 0,12 s de desfase~~ Reemplazado: el texto entra atado al scroll, de a una línea (`ui.revelar`) | Pedido de Damian: que acompañe el scroll. Quieto, el texto está entero |
+| 2026-12-18 | S04 arma el cubo en 5 capas, una por paso, con la misma cuenta que el texto (`lib/pasos.ts`). S04 y S05 marcan su propio lugar del cubo | En el celular el texto de S04 es más alto que el de S01: con el lugar de S01 el cubo tapaba el título. En computadora los lugares coinciden |
+| 2026-12-18 | S04 y S05 antes que la página de Caudal | Sus textos están completos; a Caudal le faltan los videos de P04 y los datos de P05 |
 | 2026-12-18 | Cubo de 8 × 8 × 8 en computadora y 7 × 7 × 7 en celular (antes 13 y 9). Cráter más intenso: más ancho, piezas que saltan hacia la cámara y más brillo adentro | Pedido de Damian: menos carga y un efecto del mouse más fuerte. A02 exportada de nuevo con el cubo de 8 |
 | 2026-12-18 | Cursor: cráter en el cubo armado con nebulosa y chispas adentro; grilla blanca en el fondo alrededor del cursor | Pedido de Damian (referencia de clima: el encendido de PS2, sin copiar). Chispas: excepción a “sin partículas”, solo adentro del cubo y en `acento`. La grilla va en el canvas, no en CSS: no repinta la página. El piso dejó de escribir profundidad para que la grilla se vea sobre él |
 | 2026-12-18 | El cubo se abre en S02 y sigue abierto hasta S03 (opción B) | Pedido de Damian: texto al centro rodeado de piezas y viaje suave hasta la miniatura. Una sola apertura respeta el arco. SCENES, DESIGN-SPEC, CREATIVE-DIRECTION y CLAUDE.md actualizados |

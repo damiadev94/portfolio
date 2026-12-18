@@ -125,19 +125,19 @@ export class Nebulosa {
    * @param conMiniatura de 0 a 1: abierta en S03. Ahí brilla del todo, detrás de la miniatura.
    *   En S02 queda tenue, porque está detrás del texto.
    * @param mirada orientación de la cámara, para que cada plano quede de frente.
-   * @param cursor de 0 a 1: el cursor sobre el cubo armado.
+   * @param extra intensidad que se suma: el cursor sobre el cubo armado y la llegada a S05.
    */
   actualizar(
     segundos: number,
     apertura: number,
     conMiniatura: number,
     mirada: Quaternion,
-    cursor: number,
+    extra: number,
   ): void {
     const conTexto =
       nebulosa.intensidad + (nebulosa.intensidadTexto - nebulosa.intensidad) * apertura;
     const intensidad =
-      conTexto + (nebulosa.intensidadAbierta - conTexto) * conMiniatura + nebulosa.intensidadCursor * cursor;
+      conTexto + (nebulosa.intensidadAbierta - conTexto) * conMiniatura + extra;
     const tamano = nebulosa.tamano + (nebulosa.tamanoAbierto - nebulosa.tamano) * apertura;
     const tiempo = segundos * nebulosa.velocidad;
     for (let capa = 0; capa < this.planos.length; capa++) {

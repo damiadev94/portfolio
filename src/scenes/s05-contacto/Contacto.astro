@@ -1,0 +1,161 @@
+---
+import BotonWhatsapp from '../../components/BotonWhatsapp.astro';
+import Etiqueta from '../../components/Etiqueta.astro';
+import { sitio } from '../../config/site';
+---
+
+{/* S05: el cubo armado entero, con el núcleo más encendido (escena/recorrido.ts).
+    Con el cursor sobre el botón respira más rápido. */}
+<section class="contacto" id="contacto" aria-labelledby="titulo-contacto" data-escena="contacto">
+  {/* Lugar del cubo en S05: escena/inicio.ts lo mide y lleva el cubo hasta acá. */}
+  <div class="lugar" data-lugar-contacto aria-hidden="true"></div>
+  <div class="texto">
+    <Etiqueta texto="Contacto" data-revela />
+    <h2 id="titulo-contacto" data-revela>Contame qué tiene que decir <em>tu marca</em></h2>
+    <p class="bajada" data-revela>Escribime y vemos si un recorrido así le sirve a tu proyecto.</p>
+    <div class="acciones" data-revela>
+      <BotonWhatsapp data-boton-contacto />
+      <p class="redes">
+        <a class="enlace" href={sitio.enlaces.instagram} rel="noopener">Instagram</a>
+        <span aria-hidden="true">·</span>
+        <a class="enlace" href={sitio.enlaces.linkedin} rel="noopener">LinkedIn</a>
+      </p>
+    </div>
+  </div>
+  <footer class="pie">
+    <p>© 2026 Damian Larocca · Los proyectos marcados como ficticios son de autor.</p>
+  </footer>
+</section>
+
+<style>
+  /* Celular: el cubo arriba, el texto abajo y el pie al final, como en S01. */
+  .contacto {
+    display: grid;
+    grid-template-columns: repeat(var(--columnas), 1fr);
+    grid-template-rows: minmax(0, 1fr) auto auto;
+    column-gap: var(--separacion-columnas);
+    min-height: 100svh;
+    /* Abajo deja lugar al control de movimiento, que está fijo en la esquina. */
+    padding: 24px var(--margen) 56px;
+    pointer-events: none;
+  }
+
+  .lugar {
+    grid-row: 1;
+    grid-column: 1 / -1;
+    min-height: 40svh;
+  }
+
+  .texto {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    grid-row: 2;
+    grid-column: 1 / -1;
+    pointer-events: auto;
+  }
+
+  h2 {
+    max-width: 14ch;
+    margin: 12px 0 16px;
+  }
+
+  .bajada {
+    max-width: 34em;
+    margin-bottom: 28px;
+    color: var(--texto-2);
+  }
+
+  .acciones {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 20px 32px;
+  }
+
+  .redes {
+    display: flex;
+    gap: 12px;
+    color: var(--texto-2);
+  }
+
+  /* Subrayado de 1 px, como en S03. */
+  .enlace {
+    position: relative;
+    padding-bottom: 4px;
+    color: var(--texto);
+    font-weight: 500;
+    text-decoration: none;
+  }
+
+  .enlace::after {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: 1px;
+    background: currentColor;
+    content: '';
+    transform-origin: left;
+  }
+
+  @media (hover: hover) {
+    .enlace:hover::after {
+      animation: subrayar var(--ui-enlace) var(--ui-curva);
+    }
+  }
+
+  :global(html[data-movimiento='quieto']) .enlace:hover::after {
+    animation: none;
+  }
+
+  @keyframes subrayar {
+    from {
+      transform: scaleX(0);
+    }
+  }
+
+  .pie {
+    grid-row: 3;
+    grid-column: 1 / -1;
+    margin-top: 48px;
+    color: var(--texto-2);
+    font-size: var(--tamano-etiqueta);
+    pointer-events: auto;
+  }
+
+  /* Computadora: texto en las columnas 1 a 6 y el cubo en las 7 a 12. El pie, abajo a la derecha. */
+  @media (min-width: 1024px) {
+    .contacto {
+      grid-template-rows: 1fr auto;
+      padding-top: 96px;
+    }
+
+    .lugar {
+      grid-row: 1;
+      grid-column: 7 / -1;
+      min-height: 0;
+    }
+
+    .texto {
+      grid-row: 1;
+      grid-column: 1 / 7;
+      align-self: center;
+    }
+
+    h2 {
+      margin: 16px 0 24px;
+    }
+
+    .bajada {
+      margin-bottom: 36px;
+    }
+
+    .pie {
+      grid-row: 2;
+      grid-column: 7 / -1;
+      justify-self: end;
+      margin-top: 0;
+    }
+  }
+</style>

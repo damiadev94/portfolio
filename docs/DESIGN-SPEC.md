@@ -65,6 +65,8 @@ Sale del cubo: metal claro sobre un espacio oscuro, con un núcleo encendido.
 
 - **Carácter:** orgánico en el cubo (respira), preciso en la interfaz (entra y frena).
 - **Curva de interfaz:** `cubic-bezier(.16, 1, .3, 1)`. Microinteracciones de 150 a 250 ms. Entrada del hero de 600 ms por línea, de abajo hacia arriba 24 px con opacidad. En S02 y S03 la misma entrada va atada al scroll, de a una línea, con `power2.inOut`.
+- **Armado en S04:** el cubo vuelve a armarse en 5 capas de abajo hacia arriba, una por paso, con la misma cuenta que el texto (cada paso arranca cuando el anterior va por el 45 %). Las capas que faltan siguen sueltas. En el celular el cubo se achica al lugar libre arriba del texto.
+- **S05:** el núcleo suma 120 % de luz y la nebulosa sube 0,6. Con el cursor sobre el botón, la respiración va 1,8 veces más rápido.
 - **Apertura y viaje del cubo:** los maneja el scroll, no el tiempo. El cubo alcanza al scroll en 1,4 s con un resorte sin rebote (arranca y frena de a poco) y cada tramo usa la curva `power2.inOut`. Ida y vuelta sin saltos.
 - **Clic en el cubo armado:** baja hasta S02 en 1,8 s con `power2.inOut`. Tocar la rueda o el dedo lo corta. Con pausa o movimiento reducido, salta sin animar.
 - **Pausa:** el control detiene la respiración y el giro automático. El cubo queda armado y quieto, pero se sigue abriendo con el scroll.

@@ -29,10 +29,12 @@ import {
   Vector3,
   WebGLRenderer,
   type Object3D,
+  type Texture,
   type Quaternion,
   type ToneMapping,
 } from 'three';
 import { cubo, escena as controlesEscena } from '../config/controles';
+import { Post } from './post';
 
 const { fondo, luz, sombra, camara, render, niebla } = controlesEscena;
 
@@ -99,6 +101,8 @@ export class Escena {
   private readonly camara = new PerspectiveCamera(camara.fov, 1, camara.near, camara.far);
   private readonly soltables: { dispose(): void }[] = [];
   private readonly luzNucleo: PointLight;
+  private readonly post: Post;
+  private readonly mapaEntorno: Texture;
   private readonly rayo = new Raycaster();
   private readonly puntero = new Vector2();
   private readonly inversa = new Matrix4();
@@ -125,7 +129,7 @@ export class Escena {
     this.renderer.shadowMap.type = PCFShadowMap;
 
     this.escena.background = new Color(fondo.color);
-    this.escena.fog = new Fog(fondo.color, niebla.near, niebla.far);
+    this.escena.fog = new Fog(niebla.color, niebla.near, niebla.far);
 
     // Reflejos del estudio. El generador y la sala se sueltan apenas está el mapa.
     const generador = new PMREMGenerator(this.renderer);
@@ -133,6 +137,7 @@ export class Escena {
     const mapaEntorno = generador.fromScene(estudio.escena, luz.entorno.blur).texture;
     estudio.soltar();
     generador.dispose();
+    this.mapaEntorno = mapaEntorno;
     this.escena.environment = mapaEntorno;
     this.escena.environmentIntensity = luz.entorno.environmentIntensity;
     this.soltables.push(mapaEntorno);
@@ -182,6 +187,13 @@ export class Escena {
     piso.renderOrder = -1;
     this.escena.add(piso);
     this.soltables.push(geometriaPiso, materialPiso);
+
+    this.post = new Post(this.renderer, this.escena, this.camara, esComputadora);
+  }
+
+  /** Mapa de reflejos del estudio, para materiales que lo usan con su propia intensidad. */
+  get entorno(): Texture {
+    return this.mapaEntorno;
   }
 
   agregar(objeto: Object3D): void {
@@ -191,11 +203,20 @@ export class Escena {
   /** Ajusta el tamaño del canvas y la distancia para que el cubo entre en la zona. */
   encuadrar(ancho: number, alto: number, zona: Zona): void {
     this.renderer.setSize(ancho, alto, false);
+    this.post.ajustar(ancho, alto, this.renderer.getPixelRatio());
     this.ancho = ancho;
     this.alto = alto;
-    this.zona = zona;
     this.camara.aspect = ancho / alto;
+    this.fijarZona(zona);
+  }
 
+  /**
+   * Cambia el lugar del cubo sin tocar el tamaño del canvas. Se puede llamar en cada cuadro:
+   * así el cubo pasa de un lugar a otro entre escenas.
+   */
+  fijarZona(zona: Zona): void {
+    const alto = this.alto;
+    this.zona = zona;
     const ladoZona = Math.max(1, Math.min(zona.ancho, zona.alto) * camara.ocupacion);
     // Distancia a la que la extensión del cubo ocupa ladoZona píxeles de un alto total de `alto`.
     this.distanciaBase = Math.min(
@@ -316,12 +337,14 @@ export class Escena {
     return this.rayo.ray.intersectBox(caja, destino) !== null;
   }
 
-  dibujar(): void {
-    this.renderer.render(this.escena, this.camara);
+  /** `segundos` mueve el grano: con el mismo valor queda quieto. */
+  dibujar(segundos: number): void {
+    this.post.dibujar(segundos);
   }
 
   soltar(): void {
     for (const recurso of this.soltables) recurso.dispose();
+    this.post.soltar();
     this.renderer.dispose();
   }
 }

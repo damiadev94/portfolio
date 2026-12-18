@@ -27,8 +27,8 @@ Astro estático · CSS propio con tokens en `src/styles/tokens.css` · Three.js 
 - `src/config/site.ts`: nombre, enlaces de WhatsApp, Instagram y LinkedIn
 - `src/styles/tokens.css`: colores, tipografía, grilla y curvas de `DESIGN-SPEC.md`
 - `src/config/controles.ts`: todos los valores que se ajustan a ojo (cubo, escena 3D e interfaz). Único lugar para esos números; llegan al CSS como variables `--ui-*` y `--fondo`. Nombres y rangos en `docs/CONTROLES.md`
-- `src/escena/`: el cubo. `cubo.ts` (malla, respiración, apertura), `escena.ts` (renderer, luces, cámara), `miniatura.ts` (A01 y V01 en el centro), `nebulosa.ts` (brillo acento adentro), `chispas.ts` (puntos de luz adentro, con el cursor), `grilla.ts` (grilla del fondo alrededor del cursor), `inicio.ts` (loop, arrastre, cursor, pausa) y `recorrido.ts` (scroll de S02 y S03 con GSAP ScrollTrigger). Leen sus valores de `controles.ts`. Un solo canvas fijo para todo el inicio
-- `src/lib/`: `movimiento.ts` (pausa y movimiento reducido) y `revelar.ts` (texto de S02 y S03 que entra atado al scroll)
+- `src/escena/`: el cubo. `cubo.ts` (malla, respiración, apertura), `escena.ts` (renderer, luces, cámara), `miniatura.ts` (A01 y V01 en el centro), `nebulosa.ts` (brillo acento adentro), `chispas.ts` (puntos de luz adentro, con el cursor), `grilla.ts` (grilla del fondo alrededor del cursor), `post.ts` (bloom, viñeta y grano sobre la imagen), `inicio.ts` (loop, arrastre, cursor, pausa) y `recorrido.ts` (scroll de S02 y S03 con GSAP ScrollTrigger). Leen sus valores de `controles.ts`. Un solo canvas fijo para todo el inicio
+- `src/lib/`: `movimiento.ts` (pausa y movimiento reducido), `revelar.ts` (texto que entra atado al scroll) y `pasos.ts` (la cuenta que comparten los pasos de S04 y las capas del cubo)
 - `public/proyectos/caudal/`: miniatura A01 y loops V01
 - `prototipos/`: bocetos aprobados como referencia. No se importan desde `src/`
 - `src/scenes/sNN-nombre/`: una carpeta por escena
@@ -49,7 +49,7 @@ Los textos de `docs/SCENES.md` están aprobados: no los cambies sin avisar. No u
 ## Gates
 
 - A, B1, B2 y 0: aprobados. B1 y B2 se rehicieron el 2026-12-17 (de “Orden” a “Cubo”). B2 está aprobado como base: se ajusta mirando el Gate P.
-- **P, pendiente:** S01, el paso por S02 y la apertura de S03 con A01 y V01, con pausa, movimiento reducido y versión sin WebGL, en computadora y en un teléfono real. No construyas S04, S05 ni la página de proyecto hasta que Damian lo apruebe.
+- **P, aprobado por ahora (2026-12-18):** S01, el paso por S02 y la apertura de S03 con A01 y V01. Se pueden construir S04, S05 y la página de proyecto. Si al verlo en el teléfono aparece un problema, se revisa.
 
 ## Pedí permiso antes de
 
