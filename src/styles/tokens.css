@@ -1,13 +1,12 @@
-/* Valores de docs/DESIGN-SPEC.md. Si no coinciden, avisar. */
+/* Colores de interfaz, tipografía y grilla de docs/DESIGN-SPEC.md. Si no coinciden, avisar.
+   El fondo, la curva y las duraciones vienen de src/config/controles.ts (--fondo y --ui-*),
+   aplicadas en <html> por Base.astro. Los colores del 3D (metal y piso) también viven allá. */
 :root {
   /* Color */
-  --fondo: #07090a;
-  --piso: #050607;
   --texto: #e9eeed;
   --texto-2: #8d9997;
   --acento: #36dcc0;
   --texto-sobre-acento: #04110e;
-  --metal: #d5dedd;
 
   /* Tipografía */
   --fuente-titular: 'Funnel Display Variable', sans-serif;
@@ -25,12 +24,6 @@
   --columnas: 4;
   --margen: clamp(16px, 4vw, 48px);
   --separacion-columnas: 16px;
-
-  /* Movimiento */
-  --curva: cubic-bezier(0.16, 1, 0.3, 1);
-  --duracion-micro: 200ms;
-  --duracion-entrada: 800ms;
-  --desplazamiento-entrada: 24px;
 }
 
 @media (min-width: 1024px) {

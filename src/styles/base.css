@@ -65,10 +65,11 @@ ul {
   white-space: nowrap;
 }
 
-/* Entrada del texto: sube 24 px con opacidad. Solo si el movimiento está activo. */
+/* Entrada del texto: sube con opacidad, de a una línea. Solo si el movimiento está activo.
+   --orden es la posición de la línea: 0, 1, 2… */
 html[data-entrada] [data-entra] {
-  animation: entrar var(--duracion-entrada) var(--curva) both;
-  animation-delay: var(--retraso, 0ms);
+  animation: entrar var(--ui-entrada) var(--ui-curva) both;
+  animation-delay: calc(var(--ui-entrada-delay) + var(--orden, 0) * var(--ui-entrada-stagger));
 }
 
 html[data-movimiento='quieto'] [data-entra] {
@@ -78,6 +79,6 @@ html[data-movimiento='quieto'] [data-entra] {
 @keyframes entrar {
   from {
     opacity: 0;
-    transform: translateY(var(--desplazamiento-entrada));
+    transform: translateY(var(--ui-entrada-y));
   }
 }

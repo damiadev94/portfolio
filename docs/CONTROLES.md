@@ -1,0 +1,365 @@
+# Controles: palancas de 3D y animación
+
+**Estado:** referencia para todos los proyectos · 2026-12-18
+Sirve para pedir ajustes con números (“al cubo subile 0,2 de metalicidad”) y que Claude Code los aplique sin interpretar. También sirve para tocarlos a mano.
+
+---
+
+## 1. Cómo pedir un cambio
+
+Formato: **[qué cosa] + [palanca] + [operación] + [valor]**
+
+| Decís | Significa | Ejemplo con `metalness = 0,6` |
+|---|---|---|
+| “subile 0,2” / “+0,2” | Sumar | 0,6 → 0,8 |
+| “bajale 0,2” / “−0,2” | Restar | 0,6 → 0,4 |
+| “ponelo en 0,7” / “= 0,7” | Fijar | 0,6 → 0,7 |
+| “×1,5” / “50 % más” | Multiplicar | 0,6 → 0,9 |
+| “el doble” / “la mitad” | ×2 / ×0,5 | 0,6 → 1 (tope) / 0,3 |
+| “un toque más” | Un **paso** de la tabla (columna Paso) | 0,6 → 0,65 |
+| “mucho más” | Tres pasos | 0,6 → 0,75 |
+
+Reglas que Claude Code sigue siempre:
+
+1. **Respeta el rango.** Si el resultado se pasa, lo deja en el tope y avisa (“metalness ya está en 1”).
+2. **Responde antes → después:** `cubo.material.metalness 0,6 → 0,8 (cubo.config.ts)`.
+3. **Cambia el valor en el archivo de config**, nunca un número suelto en el código.
+4. Si el pedido es ambiguo (“más brillante” puede ser rugosidad, exposición o emisión), propone la palanca y no adivina.
+
+Atajos de palabras comunes, para cuando no te acordás del nombre:
+
+| Querés que se vea… | Palanca principal | Segunda opción |
+|---|---|---|
+| Más metálico | `metalness` ↑ | `envMapIntensity` ↑ |
+| Más brillante / pulido | `roughness` ↓ | `clearcoat` ↑ |
+| Más mate | `roughness` ↑ | `envMapIntensity` ↓ |
+| Que brille solo / encendido | `emissiveIntensity` ↑ | bloom `intensity` ↑ |
+| Más vidrio | `transmission` ↑ | `ior`, `thickness` |
+| Más oscuro / claro en general | `toneMappingExposure` | intensidad de luces |
+| Más profundidad / atmósfera | `fog.near` ↓ / `fog.far` ↓ | `environmentIntensity` ↓ |
+| Más lento / rápido | `duration` | `timeScale` |
+| Más suave al frenar | `ease` más fuerte (`power2` → `power4` / `expo`) | `duration` ↑ |
+| Más “de a uno” | `stagger` ↑ | |
+| Que el scroll lo siga más pegado | `scrub` ↓ (`1` → `0.5`, `true` = sin retardo) | |
+
+---
+
+## 2. Nombres de palanca
+
+Cada palanca tiene un nombre fijo con forma `elemento.grupo.propiedad`:
+
+```text
+cubo.material.metalness
+cubo.respiracion.amplitud
+luz.principal.intensity
+camara.fov
+s03.apertura.scrub
+ui.entrada.duration
+```
+
+- **elemento**: la pieza o escena (`cubo`, `fondo`, `s01`, `ui`).
+- **grupo**: el tipo de palanca (`material`, `luz`, `respiracion`, `apertura`, `entrada`).
+- **propiedad**: el nombre real de la librería, en inglés, para que coincida con la documentación.
+
+Todos viven en **un archivo de config por proyecto** (por ejemplo `src/escena/cubo.config.ts` o `src/config/controles.ts`). Ver la sección 7.
+
+---
+
+## 3. Three.js (y React Three Fiber)
+
+En R3F las propiedades son las mismas, como props: `<meshStandardMaterial metalness={0.8} />`. Los vectores van como arreglo: `position={[0, 1, 0]}`.
+
+### Material: `MeshStandardMaterial` / `MeshPhysicalMaterial`
+
+| Palanca | Rango | Paso | Qué hace |
+|---|---|---|---|
+| `color` | hex | — | Color base. Con metal alto, es el color del reflejo |
+| `metalness` | 0 – 1 | 0,05 | 0 plástico/pintura, 1 metal. Casi siempre 0 o 1; intermedios para metal sucio |
+| `roughness` | 0 – 1 | 0,05 | 0 espejo, 1 mate. La palanca que más cambia el “brillo” |
+| `envMapIntensity` | 0 – 3 | 0,1 | Cuánto refleja el entorno. Metal sin entorno se ve negro |
+| `emissive` | hex | — | Color de luz propia |
+| `emissiveIntensity` | 0 – 10 | 0,25 | Fuerza de la luz propia. Arriba de 1 activa el bloom |
+| `opacity` | 0 – 1 | 0,05 | Requiere `transparent: true` |
+| `clearcoat` * | 0 – 1 | 0,1 | Capa de barniz encima (auto, laca) |
+| `clearcoatRoughness` * | 0 – 1 | 0,05 | Rugosidad de ese barniz |
+| `transmission` * | 0 – 1 | 0,1 | Vidrio: deja pasar la luz. Caro en el celular |
+| `ior` * | 1 – 2,33 | 0,05 | Refracción. Agua 1,33 · vidrio 1,5 · diamante 2,33 |
+| `thickness` * | 0 – 5 | 0,1 | Grosor del vidrio (cuánto deforma) |
+| `iridescence` * | 0 – 1 | 0,1 | Tornasolado tipo burbuja de jabón |
+| `sheen` * | 0 – 1 | 0,1 | Brillo de tela o terciopelo |
+| `anisotropy` * | 0 – 1 | 0,1 | Metal cepillado |
+| `flatShading` | sí / no | — | Caras planas, look facetado |
+
+\* Solo en `MeshPhysicalMaterial`. Cuesta más rendimiento: usalo si hace falta.
+
+Presets de partida:
+
+| Preset | metalness | roughness | extra |
+|---|---|---|---|
+| Acero pulido | 1 | 0,15 | envMapIntensity 1,2 |
+| Aluminio cepillado | 1 | 0,35 | anisotropy 0,6 |
+| Metal satinado | 0,75 | 0,28 | — |
+| Plástico mate | 0 | 0,7 | — |
+| Cerámica | 0 | 0,2 | clearcoat 0,5 |
+| Vidrio | 0 | 0,05 | transmission 1 · ior 1,5 · thickness 0,5 |
+
+### Luces
+
+Desde three r155 las intensidades son físicas: los números son más altos que en tutoriales viejos.
+
+| Palanca | Rango típico | Paso | Qué hace |
+|---|---|---|---|
+| `ambientLight.intensity` | 0 – 2 | 0,1 | Relleno parejo, sin sombra. Mucho = escena chata |
+| `hemisphereLight.intensity` | 0 – 3 | 0,1 | Cielo arriba, piso abajo. Más natural que la ambiente |
+| `directionalLight.intensity` | 0 – 10 | 0,25 | Sol: luz principal con sombra |
+| `directionalLight.position` | [x, y, z] | 0,5 | Desde dónde ilumina |
+| `pointLight.intensity` | 0 – 100+ | ×1,5 | Bombita. Depende de la distancia |
+| `pointLight.distance` / `decay` | 0 – ∞ / 0 – 2 | — | Alcance y caída (2 = físico) |
+| `spotLight.angle` / `penumbra` | 0 – 1,57 / 0 – 1 | 0,05 | Apertura del cono y borde suave |
+| `light.color` | hex | — | Cálida ≈ `#ffe2c4`, fría ≈ `#cfe3ff` |
+| `scene.environmentIntensity` | 0 – 3 | 0,1 | Fuerza del entorno (HDRI) sobre todo |
+
+### Sombras
+
+| Palanca | Rango | Qué hace |
+|---|---|---|
+| `light.shadow.mapSize` | 512 – 4096 | Nitidez. 1024 en celular, 2048 en compu |
+| `light.shadow.radius` | 0 – 10 | Borde suave (con `PCFSoftShadowMap`) |
+| `light.shadow.bias` | −0,001 – 0 | Corrige rayas en la superficie (“acné”) |
+| `light.shadow.camera` (left, right, top, bottom) | — | Área que cubre: más chica = más nítida |
+
+### Cámara
+
+| Palanca | Rango | Paso | Qué hace |
+|---|---|---|---|
+| `fov` | 15 – 75 | 5 | Lente. Bajo = tele, plano y elegante. Alto = gran angular, deforma |
+| `position` | [x, y, z] | 0,5 | Dónde está |
+| `lookAt` / `target` | [x, y, z] | — | Adónde mira |
+| `near` / `far` | 0,1 / 100 | — | Recorte. No tocar salvo que algo desaparezca |
+
+### Render y color
+
+| Palanca | Rango | Paso | Qué hace |
+|---|---|---|---|
+| `toneMapping` | ACES / AgX / Neutral | — | Cómo se comprimen las luces fuertes. AgX y Neutral respetan mejor los colores de marca |
+| `toneMappingExposure` | 0,3 – 2 | 0,1 | Exposición general, como en una cámara |
+| `setPixelRatio` | 1 – 2 | — | Nitidez contra rendimiento. Tope 1,5 |
+| `fog.color` / `near` / `far` | hex / número | 1 | Niebla lineal: empieza en `near`, tapa todo en `far` |
+| `fogExp2.density` | 0 – 0,2 | 0,01 | Niebla exponencial, más natural |
+
+### Postproceso (pmndrs `postprocessing` / `@react-three/postprocessing`)
+
+| Efecto | Palancas | Rango | Qué hace |
+|---|---|---|---|
+| Bloom | `intensity` · `luminanceThreshold` · `luminanceSmoothing` · `radius` | 0 – 3 · 0 – 1 · 0 – 1 · 0 – 1 | Resplandor. El umbral decide qué brilla: subilo para que brille solo lo emisivo |
+| Viñeta | `offset` · `darkness` | 0 – 1 · 0 – 1 | Oscurece bordes |
+| Grano | `opacity` | 0 – 0,3 | Textura de película |
+| Profundidad de campo | `focusDistance` · `bokehScale` | 0 – 1 · 0 – 10 | Desenfoque. Caro |
+| Aberración cromática | `offset` | [0 – 0,005] | Borde de color. Usar muy poco |
+
+### Transformaciones y movimiento propio
+
+| Palanca | Unidad | Qué hace |
+|---|---|---|
+| `position` | unidades de escena | Ubicación |
+| `rotation` | radianes (π ≈ 3,14 = 180°) | Giro. Pedilo en grados y Claude convierte |
+| `scale` | 1 = tamaño original | Tamaño |
+| `velocidad` (propia) | rad/s o ciclos/s | Para giros y loops en `useFrame` / `requestAnimationFrame` |
+| `amplitud` (propia) | fracción | Cuánto se mueve una oscilación |
+| `periodo` (propia) | segundos | Cuánto dura un ciclo |
+| `amortiguacion` / `inercia` (propia) | 0 – 1 | Cuánto tarda en frenar al soltar el arrastre. 0,9 = mucho deslizamiento |
+
+---
+
+## 4. GSAP
+
+### Tween y timeline
+
+| Palanca | Rango | Paso | Qué hace |
+|---|---|---|---|
+| `duration` | 0,1 – 3 s | 0,1 | Cuánto dura |
+| `delay` | 0 – 2 s | 0,05 | Espera antes de empezar |
+| `ease` | ver abajo | — | Carácter del movimiento |
+| `stagger` | 0 – 0,3 s | 0,02 | Desfase entre elementos. También `{ each, from: "center" \| "end" \| "random" }` |
+| `repeat` / `yoyo` | −1 = infinito / sí-no | — | Repetir e ir y volver |
+| `timeScale()` | 0,25 – 3 | ×1,25 | Velocidad de toda una timeline sin tocar cada duración |
+| posición en timeline | `"<"`, `">"`, `"-=0.3"`, `"+=0.2"` | 0,05 | Cuándo entra cada paso. `"-=0.3"` = se superpone 0,3 s con el anterior |
+
+Propiedades que conviene animar: `x`, `y`, `xPercent`, `yPercent`, `scale`, `rotation`, `opacity` (o `autoAlpha`, que además oculta), `clipPath`. Nunca `width`, `height`, `top`, `left`.
+
+### Curvas (`ease`)
+
+De más suave a más marcada, todas en versión `.out` (frena al llegar):
+
+`none` → `sine` → `power1` → `power2` → `power3` → `power4` → `expo` → `circ`
+
+- **`.out`**: entra rápido y frena. Para entradas. La normal.
+- **`.in`**: arranca lento y sale disparado. Para salidas.
+- **`.inOut`**: lento, rápido, lento. Para cosas que van de A a B en pantalla.
+- **`back.out(1.7)`**: se pasa y vuelve. El número es cuánto se pasa.
+- **`elastic.out(1, 0.3)`**: rebota. Primer número fuerza, segundo frecuencia.
+- Equivalente CSS de `cubic-bezier(.16, 1, .3, 1)`: muy parecido a `expo.out`. Con el plugin `CustomEase` se usa la curva exacta.
+
+“Más suave” = un escalón a la derecha en la lista o más `duration`. “Más seco” = un escalón a la izquierda o menos `duration`.
+
+### ScrollTrigger
+
+| Palanca | Valores | Qué hace |
+|---|---|---|
+| `start` | `"top 80%"` | Empieza cuando el **borde de arriba del elemento** toca el **80 % de la pantalla**. Bajar el % = empieza antes |
+| `end` | `"bottom top"`, `"+=1500"` | Cuándo termina. `+=1500` = dura 1500 px de scroll |
+| `scrub` | `true` · 0,3 – 2 | Atado al scroll. Un número = segundos que tarda en alcanzarlo (suaviza) |
+| `pin` | sí / no | Fija la sección mientras dura |
+| `pinSpacing` | sí / no | Si agrega espacio para el pin |
+| `snap` | 0 – 1, arreglo, `"labels"` | Encaja en puntos al soltar el scroll |
+| `toggleActions` | `"play none none reverse"` | Qué hace al entrar, salir, volver a entrar y volver a salir |
+| `markers` | sí / no | Marcas de depuración. Solo en desarrollo |
+
+“Que dure más el scroll” = `end` más largo. “Que arranque antes” = `start` con % más alto (`"top 90%"`).
+
+---
+
+## 5. CSS (y Motion / Framer Motion)
+
+| Palanca | Rango | Qué hace |
+|---|---|---|
+| `transition-duration` | 150 – 900 ms | Micro 150 – 250 · entradas 600 – 900 |
+| `transition-timing-function` | `cubic-bezier(x1, y1, x2, y2)` | Curva. Subir `y1` = arranque más fuerte |
+| `transition-delay` | 0 – 500 ms | Desfase |
+| `translate` de entrada | 8 – 48 px | Cuánto recorre al aparecer |
+
+**Motion (React):** `transition={{ duration, delay, ease }}` igual que arriba, o resorte:
+
+| Palanca | Rango | Paso | Qué hace |
+|---|---|---|---|
+| `stiffness` | 50 – 500 | 25 | Fuerza. Más = más rápido |
+| `damping` | 5 – 50 | 2 | Freno. Menos = rebota más |
+| `mass` | 0,5 – 3 | 0,25 | Peso. Más = más lento y pesado |
+| `bounce` + `duration` | 0 – 1 / s | 0,1 | Forma simple de definir un resorte |
+
+---
+
+## 6. Lenis (scroll suave)
+
+Solo si el proyecto lo aprobó (el portfolio no lo usa).
+
+| Palanca | Rango | Qué hace |
+|---|---|---|
+| `lerp` | 0,05 – 0,2 | Suavidad. Menos = más suave y más lento en llegar |
+| `duration` | 0,8 – 2 | Alternativa a `lerp` |
+| `wheelMultiplier` | 0,5 – 2 | Cuánto avanza cada ruedita |
+| `smoothWheel` | sí / no | Desactiva el suavizado |
+
+---
+
+## 7. El archivo de config
+
+Toda palanca que se ajusta a ojo vive en un solo archivo, con el nombre de la sección 2, comentario de rango y el valor aprobado.
+
+```ts
+// src/escena/cubo.config.ts
+export const cubo = {
+  material: {
+    metalness: 0.75,        // 0–1
+    roughness: 0.28,        // 0–1
+    envMapIntensity: 1,     // 0–3
+  },
+  respiracion: {
+    escalaMin: 0.55,        // 0–1, tamaño mínimo de cada pieza
+    periodo: 3,             // s
+    amplitudGlobal: 0.035,  // fracción del cubo
+    periodoGlobal: 5,       // s
+  },
+  apertura: {
+    distancia: [2, 3],      // veces la distancia al centro
+    scrub: 1,               // s, true = pegado al scroll
+  },
+} as const;
+```
+
+Así “subile 0,1 al roughness del cubo” es un cambio de una línea, y vos también lo encontrás.
+
+### Palancas en pantalla (para probar sin pedir)
+
+Un panel de sliders en desarrollo que lee y escribe ese mismo objeto. Mirás, ajustás, y le pasás el número final a Claude (o lo copiás vos al archivo).
+
+| Stack | Panel | Por qué |
+|---|---|---|
+| Three.js sin React (Astro, vanilla) | **lil-gui** | El que usan los ejemplos de three. Liviano |
+| React Three Fiber | **Leva** | Hecho por pmndrs para R3F. `useControls` en una línea |
+| Animaciones con timeline larga | **Theatre.js** | Editor visual de keyframes. Solo si la secuencia lo justifica |
+
+Reglas: el panel se carga solo en desarrollo (por ejemplo `?controles` en la URL), nunca en producción, y es una dependencia nueva: se pide permiso antes de instalarla.
+
+---
+
+## 8. Ejemplos de pedidos
+
+- “Al material del cubo subile 0,15 de metalness y bajale 0,1 de roughness.”
+- “`luz.principal.intensity` ×1,5 y movela 1 hacia la izquierda en x.”
+- “La entrada de los títulos de S02: `duration` a 0,7 y `stagger` +0,04.”
+- “La apertura del cubo que arranque antes: `start` a `top 90%`.”
+- “`ease` de las entradas un escalón más suave.”
+- “`camara.fov` −5, que se vea más tele.”
+- “Bloom: `luminanceThreshold` a 0,8 para que brille solo el núcleo.”
+
+---
+
+## 9. Palancas de este proyecto (portfolio)
+
+Archivo: **`src/config/controles.ts`**, con tres objetos: `cubo`, `escena` y `ui`. Es el único lugar de estos números: el 3D los lee directo y el CSS los recibe como variables (`--fondo`, `--ui-*`). Los colores de interfaz y la tipografía siguen en `src/styles/tokens.css`. Valores aprobados en `DESIGN-SPEC.md`.
+
+Unidades del archivo: ángulos en grados, tiempos en segundos (como GSAP). El código los convierte.
+
+### `cubo`
+
+| Palanca | Valor | Qué controla |
+|---|---|---|
+| `cubo.piezas.cantidad.computadora` / `.celular` | 13 / 9 | Piezas por lado |
+| `cubo.piezas.bisel` | 0,14 | Bisel, fracción del lado de la pieza |
+| `cubo.piezas.tamano` | 0,78 | Tamaño de la pieza en su espacio. 1 = se tocan |
+| `cubo.material.metalness` | 0,75 | Metal de las piezas |
+| `cubo.material.roughness` | 0,28 | Brillo de las piezas |
+| `cubo.material.color` | `#d5dedd` | Metal claro |
+| `cubo.nucleo.color` | `#36dcc0` | Acento en las piezas de adentro |
+| `cubo.nucleo.luz.intensity` / `.intensityAbierto` | 8 / 48 | Luz del centro, armado y abierto |
+| `cubo.respiracion.escalaMin` | 0,55 | Tamaño mínimo de cada pieza al respirar |
+| `cubo.respiracion.periodo` | 2,86 s | Ciclo de la onda desde el centro |
+| `cubo.respiracion.amplitudGlobal` | 0,035 | Cuánto se expande el cubo entero |
+| `cubo.respiracion.periodoGlobal` | 4,83 s | Ciclo del cubo entero |
+| `cubo.entrada.duration` / `.stagger` | 1,2 s / 0,6 s | Entrada de S01, del centro al borde |
+| `cubo.arrastre.inclinacionMax` | 63° | Tope de giro vertical |
+| `cubo.arrastre.giroSolo` | 6,45 °/s | Giro sin nadie tocando |
+| `cubo.arrastre.sensibilidad` | 0,052 °/px | Cuánto gira por píxel arrastrado |
+| `cubo.arrastre.inercia` | 0,95 | Cuánto desliza al soltar |
+| `cubo.apertura.scrub` | 1 s | Qué tan pegada al scroll va la apertura (S03) |
+| `cubo.apertura.distancia` | 1,75 – 2,5 | Cuánto se alejan las piezas exteriores |
+
+### `escena`
+
+| Palanca | Valor | Qué controla |
+|---|---|---|
+| `escena.fondo.color` | `#07090a` | Fondo de la página, de la escena y de la niebla (`--fondo`) |
+| `escena.fondo.piso.color` | `#050607` | Piso que recibe la sombra |
+| `escena.luz.principal.intensity` | 2,6 | Luz cálida desde arriba a la izquierda |
+| `escena.luz.principal.position` | [−5, 8, 6] | Desde dónde ilumina |
+| `escena.luz.ambiente.intensity` | 0,12 | Relleno |
+| `escena.luz.entorno.environmentIntensity` | 0,55 | Reflejos del estudio |
+| `escena.sombra.mapSize` | 1024 | Nitidez de la sombra |
+| `escena.camara.fov` | 35 | Lente |
+| `escena.render.toneMapping` / `.toneMappingExposure` | ACESFilmic / 1 | Color y exposición |
+| `escena.render.pixelRatioMax` | 1,5 | Tope de nitidez |
+| `escena.niebla.near` / `.far` | 12 / 30 | Niebla |
+
+### `ui`
+
+| Palanca | Valor | Variable CSS | Qué controla |
+|---|---|---|---|
+| `ui.curva` | [0.16, 1, 0.3, 1] | `--ui-curva` | Curva de interfaz. En GSAP: `crearCurvaGsap()` |
+| `ui.micro.duration` | 0,2 s | `--ui-micro` | Botones y control de movimiento |
+| `ui.entrada.duration` | 0,6 s | `--ui-entrada` | Cada línea de texto |
+| `ui.entrada.delay` | 0,4 s | `--ui-entrada-delay` | Espera antes de la primera línea |
+| `ui.entrada.stagger` | 0,067 s | `--ui-entrada-stagger` | Desfase entre líneas |
+| `ui.entrada.y` | 24 px | `--ui-entrada-y` | Recorrido de las entradas |
+| `ui.enlace.duration` | 0,25 s | `--ui-enlace` | Subrayado de los enlaces |
+| `ui.boton.flechaX` | 6 px | `--ui-boton-flecha-x` | Avance de la flecha del botón |

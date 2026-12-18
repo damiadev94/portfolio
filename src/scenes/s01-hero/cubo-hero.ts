@@ -4,13 +4,28 @@
  * El arrastre sigue respondiendo y solo se dibuja mientras alguien lo mueve.
  */
 import { Cubo } from '../../escena/cubo';
-import { CONSULTA_COMPUTADORA, configCubo } from '../../escena/cubo.config';
+import { cubo } from '../../config/controles';
 import { Escena, type Zona } from '../../escena/escena';
 import { alCambiarMovimiento, estaQuieto } from '../../lib/movimiento';
 
-const { giro, piezas, entrada } = configCubo;
+const { piezas, arrastre, entrada } = cubo;
+/** Mismo corte que la grilla de 12 columnas en tokens.css. */
+const CONSULTA_COMPUTADORA = '(min-width: 1024px)';
 const MS_POR_CUADRO = 16;
 const DT_MAXIMO_MS = 40;
+/** Debajo de esta velocidad, en radianes por cuadro, la inercia se da por terminada. */
+const VELOCIDAD_MINIMA = 0.00002;
+
+// controles.ts usa grados y segundos; acá se pasa a radianes por cuadro de 16 ms.
+const RADIANES = Math.PI / 180;
+const INCLINACION_INICIAL = arrastre.inclinacionInicial * RADIANES;
+const ROTACION_INICIAL = arrastre.rotacionInicial * RADIANES;
+const INCLINACION_MAXIMA = arrastre.inclinacionMax * RADIANES;
+const GIRO_SOLO = ((arrastre.giroSolo * RADIANES) / 1000) * MS_POR_CUADRO;
+const SENSIBILIDAD = arrastre.sensibilidad * RADIANES;
+const MOUSE_X = arrastre.mouse.x * RADIANES;
+const MOUSE_Y = arrastre.mouse.y * RADIANES;
+const DURACION_ENTRADA_MS = entrada.duration * 1000;
 
 function marcarSinWebgl(motivo: unknown): void {
   document.documentElement.dataset.webgl = 'no';
@@ -39,8 +54,8 @@ export function iniciarCuboHero(): () => void {
   try {
     escena = new Escena(canvas);
     cubo = new Cubo(
-      esComputadora ? piezas.porLadoComputadora : piezas.porLadoCelular,
-      esComputadora ? piezas.segmentosBiselComputadora : piezas.segmentosBiselCelular,
+      esComputadora ? piezas.cantidad.computadora : piezas.cantidad.celular,
+      esComputadora ? piezas.segmentosBisel.computadora : piezas.segmentosBisel.celular,
     );
     escena.agregar(cubo.grupo);
   } catch (error) {
@@ -52,15 +67,15 @@ export function iniciarCuboHero(): () => void {
   const conEntrada = document.documentElement.dataset.entrada !== undefined && !estaQuieto();
   let inicioEntrada = -1;
   let segundos = 0;
-  let inclinacion: number = giro.inclinacionInicial;
-  let rotacion: number = giro.rotacionInicial;
+  let inclinacion = INCLINACION_INICIAL;
+  let rotacion = ROTACION_INICIAL;
   let velocidadInclinacion = 0;
-  let velocidadRotacion = estaQuieto() ? 0 : giro.velocidadSola;
+  let velocidadRotacion = estaQuieto() ? 0 : GIRO_SOLO;
   let mouseX = 0;
   let mouseY = 0;
   let objetivoMouseX = 0;
   let objetivoMouseY = 0;
-  let arrastre: { id: number; x: number; y: number; esTactil: boolean } | null = null;
+  let puntero: { id: number; x: number; y: number; esTactil: boolean } | null = null;
   let pendienteX = 0;
   let pendienteY = 0;
   let cuadro = 0;
@@ -75,10 +90,10 @@ export function iniciarCuboHero(): () => void {
     const pasos = dtMs / MS_POR_CUADRO;
     if (!quieto) segundos += dtMs / 1000;
 
-    if (arrastre) {
+    if (puntero) {
       // Gira lo arrastrado y guarda la velocidad para la inercia al soltar.
-      const giroX = pendienteX * giro.sensibilidadArrastre;
-      const giroY = pendienteY * giro.sensibilidadArrastre;
+      const giroX = pendienteX * SENSIBILIDAD;
+      const giroY = pendienteY * SENSIBILIDAD;
       rotacion += giroX;
       inclinacion += giroY;
       velocidadRotacion = pasos > 0 ? giroX / pasos : 0;
@@ -86,25 +101,25 @@ export function iniciarCuboHero(): () => void {
       pendienteX = 0;
       pendienteY = 0;
     } else {
-      const objetivo = quieto ? 0 : giro.velocidadSola;
-      velocidadInclinacion *= giro.inercia ** pasos;
+      const objetivo = quieto ? 0 : GIRO_SOLO;
+      velocidadInclinacion *= arrastre.inercia ** pasos;
       velocidadRotacion = quieto
-        ? velocidadRotacion * giro.inercia ** pasos
-        : velocidadRotacion + (objetivo - velocidadRotacion) * Math.min(1, giro.retornoGiroSolo * pasos);
+        ? velocidadRotacion * arrastre.inercia ** pasos
+        : velocidadRotacion + (objetivo - velocidadRotacion) * Math.min(1, arrastre.retornoGiroSolo * pasos);
       rotacion += velocidadRotacion * pasos;
       inclinacion += velocidadInclinacion * pasos;
     }
-    inclinacion = Math.max(-giro.inclinacionMaxima, Math.min(giro.inclinacionMaxima, inclinacion));
+    inclinacion = Math.max(-INCLINACION_MAXIMA, Math.min(INCLINACION_MAXIMA, inclinacion));
 
     // Quieto, la inclinación del mouse queda donde estaba.
     if (!quieto) {
-      const suavizado = Math.min(1, giro.suavizadoMouse * pasos);
+      const suavizado = Math.min(1, arrastre.mouse.suavizado * pasos);
       mouseX += (objetivoMouseX - mouseX) * suavizado;
       mouseY += (objetivoMouseY - mouseY) * suavizado;
     }
     cubo.grupo.rotation.set(
-      inclinacion + mouseY * giro.inclinacionMouseY,
-      rotacion + mouseX * giro.inclinacionMouseX,
+      inclinacion + mouseY * MOUSE_Y,
+      rotacion + mouseX * MOUSE_X,
       0,
     );
   };
@@ -112,7 +127,7 @@ export function iniciarCuboHero(): () => void {
   const progresoEntrada = (ahora: number): number => {
     if (!conEntrada) return 1;
     if (inicioEntrada < 0) inicioEntrada = ahora;
-    return Math.min(1, (ahora - inicioEntrada) / entrada.duracionMs);
+    return Math.min(1, (ahora - inicioEntrada) / DURACION_ENTRADA_MS);
   };
 
   const dibujarCuadro = (ahora: number): void => {
@@ -127,9 +142,9 @@ export function iniciarCuboHero(): () => void {
     escena.dibujar();
 
     const conInercia =
-      Math.abs(velocidadRotacion) > giro.velocidadMinima ||
-      Math.abs(velocidadInclinacion) > giro.velocidadMinima;
-    const sigue = !quieto || arrastre !== null || conInercia;
+      Math.abs(velocidadRotacion) > VELOCIDAD_MINIMA ||
+      Math.abs(velocidadInclinacion) > VELOCIDAD_MINIMA;
+    const sigue = !quieto || puntero !== null || conInercia;
     if (sigue && !document.hidden) cuadro = requestAnimationFrame(dibujarCuadro);
     else anterior = 0;
   };
@@ -140,7 +155,7 @@ export function iniciarCuboHero(): () => void {
 
   const alApretar = (evento: PointerEvent): void => {
     if (!evento.isPrimary) return;
-    arrastre = {
+    puntero = {
       id: evento.pointerId,
       x: evento.clientX,
       y: evento.clientY,
@@ -156,18 +171,18 @@ export function iniciarCuboHero(): () => void {
       objetivoMouseY = (evento.clientY / window.innerHeight) * 2 - 1;
       if (!estaQuieto()) pedirCuadro();
     }
-    if (!arrastre || evento.pointerId !== arrastre.id) return;
-    pendienteX += evento.clientX - arrastre.x;
+    if (!puntero || evento.pointerId !== puntero.id) return;
+    pendienteX += evento.clientX - puntero.x;
     // Con el dedo solo cuenta lo horizontal: lo vertical es scroll.
-    if (!arrastre.esTactil) pendienteY += evento.clientY - arrastre.y;
-    arrastre.x = evento.clientX;
-    arrastre.y = evento.clientY;
+    if (!puntero.esTactil) pendienteY += evento.clientY - puntero.y;
+    puntero.x = evento.clientX;
+    puntero.y = evento.clientY;
     pedirCuadro();
   };
 
   const alSoltar = (evento: PointerEvent): void => {
-    if (!arrastre || evento.pointerId !== arrastre.id) return;
-    arrastre = null;
+    if (!puntero || evento.pointerId !== puntero.id) return;
+    puntero = null;
     pedirCuadro();
   };
 

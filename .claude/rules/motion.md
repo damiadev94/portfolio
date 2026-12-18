@@ -25,7 +25,7 @@ paths:
 ## Solo de este proyecto
 
 - Una sola malla instanciada para todas las piezas. Actualizá matrices, no crees objetos por cuadro.
-- Valores de respiración, apertura y luz solo desde `src/escena/cubo.config.ts`.
+- Valores de respiración, apertura, luz, material, duraciones y curvas solo desde `src/config/controles.ts`. Nada de números sueltos en el código ni en el CSS.
 - La apertura la maneja el scroll (GSAP ScrollTrigger con `scrub`), no un temporizador. Tiene que ir y volver sin saltos.
 - Curva de interfaz `cubic-bezier(.16, 1, .3, 1)`. El cubo respira con seno, nunca rebota.
 - Metas: 60 cuadros por segundo en computadora, 30 o más en un celular de gama media. Si no llega, bajá la cantidad de piezas o la sombra, no la idea.

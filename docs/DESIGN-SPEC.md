@@ -1,7 +1,7 @@
 # Sistema visual: Damian Larocca
 
 **Estado:** aprobado como base, se ajusta en el Gate P · **Gate B2:** 2026-12-17 (segunda versión, concepto “Cubo”)
-Referencia visual: `prototipos/cubo.html`. Los valores finales van a vivir en `src/styles/tokens.css` y `src/escena/cubo.config.ts`. Si este archivo y el código no coinciden, avisar.
+Referencia visual: `prototipos/cubo.html`. Los valores que se ajustan a ojo (3D, animación e interfaz) viven en `src/config/controles.ts`; los colores de interfaz y la tipografía, en `src/styles/tokens.css`. Si este archivo y el código no coinciden, avisar.
 
 ## Color
 
@@ -56,7 +56,7 @@ Sale del cubo: metal claro sobre un espacio oscuro, con un núcleo encendido.
 - **Luz:** principal cálida desde arriba a la izquierda, con sombra suave sobre el piso. Reflejos de un entorno de estudio, suaves.
 - **Respiración:** cada pieza cambia de tamaño entre 55 % y 100 % siguiendo una onda que sale del centro (ciclo de unos 3 s). El cubo entero se expande y contrae un 3,5 % (ciclo de unos 5 s).
 - **Arrastre:** gira con inercia. Inclinación máxima de ±63° en vertical. Sin arrastre, gira solo y muy lento.
-- **Apertura:** las piezas exteriores se alejan del centro entre 2 y 3 veces su distancia y giran un poco. Las de adentro se achican hasta desaparecer. La miniatura (16:9) aparece en el centro, de frente a la cámara.
+- **Apertura:** las piezas exteriores se alejan del centro entre 1,75 y 2,5 veces su distancia (valor del prototipo aprobado, 2026-12-18) y giran un poco. Las de adentro se achican hasta desaparecer. La miniatura (16:9) aparece en el centro, de frente a la cámara.
 
 ## Movimiento
 

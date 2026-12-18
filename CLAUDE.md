@@ -26,7 +26,8 @@ Astro estático · CSS propio con tokens en `src/styles/tokens.css` · Three.js 
 
 - `src/config/site.ts`: nombre, enlaces de WhatsApp, Instagram y LinkedIn
 - `src/styles/tokens.css`: colores, tipografía, grilla y curvas de `DESIGN-SPEC.md`
-- `src/escena/`: el cubo. `cubo.ts` (malla, respiración, apertura), `cubo.config.ts` (valores de `DESIGN-SPEC.md`) y `escena.ts` (renderer, luces, cámara). Un solo canvas fijo para todo el inicio
+- `src/config/controles.ts`: todos los valores que se ajustan a ojo (cubo, escena 3D e interfaz). Único lugar para esos números; llegan al CSS como variables `--ui-*` y `--fondo`. Nombres y rangos en `docs/CONTROLES.md`
+- `src/escena/`: el cubo. `cubo.ts` (malla, respiración, apertura) y `escena.ts` (renderer, luces, cámara). Leen sus valores de `controles.ts`. Un solo canvas fijo para todo el inicio
 - `public/proyectos/caudal/`: miniatura A01 y loops V01
 - `prototipos/`: bocetos aprobados como referencia. No se importan desde `src/`
 - `src/scenes/sNN-nombre/`: una carpeta por escena

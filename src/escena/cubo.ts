@@ -14,9 +14,10 @@ import {
   Vector3,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { configCubo } from './cubo.config';
+import { cubo as controlesCubo } from '../config/controles';
 
-const { piezas, respiracion, entrada, colores } = configCubo;
+const { piezas, material, nucleo, respiracion, entrada } = controlesCubo;
+const VUELTA = Math.PI * 2;
 
 /** Suave al llegar, sin rebote. */
 function salidaCubica(valor: number): number {
@@ -49,9 +50,9 @@ export class Cubo {
 
   constructor(porLado: number, segmentosBisel: number) {
     this.cantidad = porLado ** 3;
-    const separacion = piezas.ladoCubo / (porLado - 1);
-    const tamano = separacion * piezas.tamanoRelativo;
-    const mitad = piezas.ladoCubo / 2;
+    const separacion = piezas.lado / (porLado - 1);
+    const tamano = separacion * piezas.tamano;
+    const mitad = piezas.lado / 2;
 
     this.geometria = new RoundedBoxGeometry(
       tamano,
@@ -61,9 +62,10 @@ export class Cubo {
       tamano * piezas.bisel,
     );
     this.material = new MeshStandardMaterial({
+      // El color de cada pieza va por instancia: el material queda en blanco.
       color: 0xffffff,
-      metalness: piezas.metalicidad,
-      roughness: piezas.rugosidad,
+      metalness: material.metalness,
+      roughness: material.roughness,
     });
     this.malla = new InstancedMesh(this.geometria, this.material, this.cantidad);
     this.malla.castShadow = true;
@@ -75,8 +77,8 @@ export class Cubo {
     this.esBorde = new Uint8Array(this.cantidad);
     this.azar = new Float32Array(this.cantidad);
 
-    const metal = new Color(colores.metal);
-    const acento = new Color(colores.acento);
+    const metal = new Color(material.color);
+    const acento = new Color(nucleo.color);
     const color = new Color();
     const ultimo = porLado - 1;
     let indice = 0;
@@ -98,8 +100,8 @@ export class Cubo {
           distanciaMaxima = Math.max(distanciaMaxima, distancia);
 
           // Afuera metal; adentro se mezcla con el acento según la cercanía al centro.
-          const cercania = 1 - distancia / piezas.radioNucleo;
-          const mezcla = borde ? 0 : Math.min(1, piezas.mezclaNucleoBase + cercania);
+          const cercania = 1 - distancia / nucleo.radio;
+          const mezcla = borde ? 0 : Math.min(1, nucleo.mezclaBase + cercania);
           this.malla.setColorAt(indice, color.copy(metal).lerp(acento, mezcla));
           indice++;
         }
@@ -114,23 +116,26 @@ export class Cubo {
    * @param progresoEntrada de 0 a 1: las piezas crecen desde el centro. 1 es el cubo armado.
    */
   actualizar(segundos: number, progresoEntrada: number): void {
-    const pulso = 1 + Math.sin(segundos * respiracion.velocidadPulso) * respiracion.amplitudPulso;
-    const rangoOnda = 1 - respiracion.escalaMinima;
-    const tramoPieza = 1 - entrada.escalonado;
+    const pulso =
+      1 + Math.sin((segundos * VUELTA) / respiracion.periodoGlobal) * respiracion.amplitudGlobal;
+    const velocidadOnda = VUELTA / respiracion.periodo;
+    const rangoOnda = 1 - respiracion.escalaMin;
+    const escalonado = Math.min(1, entrada.stagger / entrada.duration);
+    const tramoPieza = Math.max(1e-6, 1 - escalonado);
 
     for (let indice = 0; indice < this.cantidad; indice++) {
       const distancia = this.distancias[indice] ?? 0;
       const azar = this.azar[indice] ?? 0;
       const onda = Math.sin(
-        segundos * respiracion.velocidadOnda -
+        segundos * velocidadOnda -
           distancia * respiracion.retrasoPorDistancia +
           azar * respiracion.desfaseAzar,
       );
-      let escala = respiracion.escalaMinima + rangoOnda * (0.5 + 0.5 * onda);
+      let escala = respiracion.escalaMin + rangoOnda * (0.5 + 0.5 * onda);
       if (this.esBorde[indice] === 0) escala *= respiracion.escalaInterior;
 
       if (progresoEntrada < 1) {
-        const retraso = (distancia / this.distanciaMaxima) * entrada.escalonado;
+        const retraso = (distancia / this.distanciaMaxima) * escalonado;
         escala *= salidaCubica(limitar((progresoEntrada - retraso) / tramoPieza, 0, 1));
       }
 

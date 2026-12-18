@@ -51,6 +51,9 @@ S01 tiene el cubo en Three.js: respira, gira solo, se arrastra con inercia, entr
 | 2026-12-17 | Lanzar en español, inglés después | Lo pidió Damian. Astro tiene i18n integrado para sumarlo |
 | 2026-12-17 | Sin agentes ni skills nuevos | Ninguna tarea los justifica todavía |
 | 2026-12-17 | Concepto “Cubo” con cubos instanciados, no partículas | Se ven sólidos con luz y sombra y es una sola llamada de dibujo |
+| 2026-12-18 | Un solo archivo de controles: `src/config/controles.ts` | Todo lo que se ajusta a ojo en un lugar. Llega al CSS como `--fondo` y `--ui-*`. Reemplaza a `cubo.config.ts` |
+| 2026-12-18 | Apertura: 1,75 a 2,5 veces la distancia | Lo del prototipo, que Damian aprobó viéndolo. DESIGN-SPEC actualizado |
+| 2026-12-18 | Entrada del texto: 600 ms por línea y 67 ms de desfase | Termina a los 1,2 s, como pide S01 |
 | 2026-12-17 | Cubo centrado con `camera.setViewOffset` sobre el lugar que marca el HTML | Queda en las columnas 7 a 12 en cualquier ancho, sin deformarse ni tapar el texto |
 | 2026-12-17 | En pausa el arrastre sigue girando el cubo | La pausa frena lo automático, no lo que hace la persona. Solo se dibuja mientras se mueve |
 | 2026-12-17 | A02 exportada del propio cubo con Chrome headless | Mismo cubo, sin herramientas nuevas. En la página los bordes se funden con una máscara de opacidad, como la niebla |

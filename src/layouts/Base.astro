@@ -5,6 +5,7 @@ import '../styles/base.css';
 import funnelDisplay from '@fontsource-variable/funnel-display/files/funnel-display-latin-wght-normal.woff2?url';
 import funnelSans from '@fontsource-variable/funnel-sans/files/funnel-sans-latin-wght-normal.woff2?url';
 import ControlMovimiento from '../components/ControlMovimiento.astro';
+import { escena, variablesCss } from '../config/controles';
 import { sitio } from '../config/site';
 
 interface Props {
@@ -15,12 +16,12 @@ const { titulo, descripcion } = Astro.props;
 ---
 
 <!doctype html>
-<html lang={sitio.idioma} data-movimiento="quieto">
+<html lang={sitio.idioma} data-movimiento="quieto" style={variablesCss}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={descripcion} />
-    <meta name="theme-color" content="#07090a" />
+    <meta name="theme-color" content={escena.fondo.color} />
     <title>{titulo}</title>
     <link rel="preload" href={funnelDisplay} as="font" type="font/woff2" crossorigin />
     <link rel="preload" href={funnelSans} as="font" type="font/woff2" crossorigin />

@@ -30,12 +30,12 @@ const { class: clase, ...atributos } = Astro.props;
   }
 
   svg {
-    transition: transform var(--duracion-micro) var(--curva);
+    transition: transform var(--ui-micro) var(--ui-curva);
   }
 
   @media (hover: hover) {
     .boton:hover svg {
-      transform: translateX(6px);
+      transform: translateX(var(--ui-boton-flecha-x));
     }
   }
 
