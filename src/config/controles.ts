@@ -10,8 +10,8 @@
 export const cubo = {
   piezas: {
     cantidad: {
-      computadora: 13, // 5–17 · piezas por lado (13 = 2197 piezas). Menos si no llega a 60 cuadros
-      celular: 9, // 5–13 · piezas por lado (9 = 729 piezas). Menos si no llega a 30 cuadros
+      computadora: 8, // 5–17 · piezas por lado (8 = 512 piezas). Menos si no llega a 60 cuadros
+      celular: 7, // 5–13 · piezas por lado (7 = 343 piezas). Menos si no llega a 30 cuadros
     },
     lado: 2.4, // 1–4 · unidades de escena entre las piezas de las puntas
     tamano: 0.78, // 0,3–1 · fracción del espacio de cada pieza. 1 = se tocan
@@ -80,26 +80,27 @@ export const cubo = {
   cursor: {
     // Cráter: el cubo armado se abre donde está el cursor y deja ver el interior.
     // No hay en el celular ni quieto.
-    radio: 1.1, // 0,3–2 · unidades · ancho del cráter en la superficie
-    profundidad: 1.7, // 0,3–2,5 · unidades desde la superficie · hasta dónde llega. 1,4 ≈ el centro
-    firme: 0.6, // 0–1 · fracción de la profundidad abierta del todo; el resto se cierra de a poco
-    cono: 0.45, // 0–1 · cuánto se angosta hacia adentro. 0 = túnel recto
-    empuje: 0.6, // 0–1,5 · unidades · cuánto se corren las piezas hacia los costados
-    achicar: 0.9, // 0–1 · cuánto se achican las piezas del cráter. 1 = desaparecen
-    giro: 50, // 0–180 ° · giro de las piezas que se corren
-    luz: 0.7, // 0–2 · cuánto se enciende el núcleo con el cursor encima
-    suavizado: 0.06, // 0,01–1 · por cuadro · 1 = sigue al cursor sin retardo
+    radio: 1.4, // 0,3–2 · unidades · ancho del cráter en la superficie
+    profundidad: 1.8, // 0,3–2,5 · unidades desde la superficie · hasta dónde llega. 1,4 ≈ el centro
+    firme: 0.65, // 0–1 · fracción de la profundidad abierta del todo; el resto se cierra de a poco
+    cono: 0.3, // 0–1 · cuánto se angosta hacia adentro. 0 = túnel recto
+    empuje: 1, // 0–1,5 · unidades · cuánto se corren las piezas hacia los costados
+    salida: 0.45, // 0–1,5 · unidades · cuánto saltan hacia la cámara, como si estallaran
+    achicar: 0.85, // 0–1 · cuánto se achican las piezas del cráter. 1 = desaparecen
+    giro: 110, // 0–180 ° · giro de las piezas que se corren
+    luz: 1.6, // 0–3 · cuánto se enciende el núcleo con el cursor encima
+    suavizado: 0.09, // 0,01–1 · por cuadro · 1 = sigue al cursor sin retardo
   },
 
   chispas: {
     // Puntos de luz que flotan y suben adentro del cubo. Se ven por el cráter del cursor.
     cantidad: 300, // 0–800 · solo en computadora con mouse
     radio: 1.05, // 0,3–1,5 · unidades · esfera donde flotan
-    tamano: 0.07, // 0,01–0,2 · unidades
+    tamano: 0.09, // 0,01–0,2 · unidades
     subida: 0.12, // 0–0,5 · unidades por segundo
     vaiven: 0.06, // 0–0,3 · unidades · balanceo de costado
     blanco: 0.55, // 0–1 · cuánto blanco en el centro de cada punto. El resto es acento
-    intensidad: 2.4, // 0–4 · brillo con el cursor encima. Sin cursor, apagadas
+    intensidad: 3.5, // 0–5 · brillo con el cursor encima. Sin cursor, apagadas
   },
 
   nebulosa: {
@@ -114,7 +115,7 @@ export const cubo = {
     velocidad: 0.04, // 0–0,3 · cuánto se mueve el ruido por segundo
     escalaRuido: 2.4, // 0,5–6 · tamaño de las nubes. Más = más chicas
     contraste: 0.55, // 0–1 · cuánto se recortan las nubes. Más = más huecos oscuros
-    intensidadCursor: 1.5, // 0–3 · cuánto sube con el cursor encima del cubo armado
+    intensidadCursor: 2.6, // 0–4 · cuánto sube con el cursor encima del cubo armado
     blanco: 0.6, // 0–1 · cuánto se aclara hacia blanco lo más brillante. 0 = solo acento
   },
 

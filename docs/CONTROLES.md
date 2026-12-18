@@ -315,7 +315,7 @@ Unidades del archivo: ángulos en grados, tiempos en segundos (como GSAP). El c�
 
 | Palanca | Valor | Qué controla |
 |---|---|---|
-| `cubo.piezas.cantidad.computadora` / `.celular` | 13 / 9 | Piezas por lado |
+| `cubo.piezas.cantidad.computadora` / `.celular` | 8 / 7 | Piezas por lado |
 | `cubo.piezas.bisel` | 0,14 | Bisel, fracción del lado de la pieza |
 | `cubo.piezas.tamano` | 0,78 | Tamaño de la pieza en su espacio. 1 = se tocan |
 | `cubo.material.metalness` | 0,75 | Metal de las piezas |
@@ -341,11 +341,11 @@ Unidades del archivo: ángulos en grados, tiempos en segundos (como GSAP). El c�
 | `cubo.enfoque.margen` | 64 px | Aire entre el texto de S02 y las piezas |
 | `cubo.enfoque.forma` | 4 | Forma del hueco: 2 elipse, más = rectángulo redondeado |
 | `cubo.enfoque.distanciaCamara` | 1 | Tamaño del cubo abierto en S02 (menos = más grande) |
-| `cubo.cursor.radio` / `.profundidad` / `.firme` / `.cono` | 1,1 / 1,7 / 0,6 / 0,45 | Forma del cráter: ancho, hasta dónde llega, cuánto está abierto del todo y cuánto se angosta |
-| `cubo.cursor.empuje` / `.achicar` / `.giro` | 0,6 / 0,9 / 50° | Cuánto se corren, se achican y giran las piezas del cráter |
-| `cubo.cursor.luz` | 0,7 | Cuánto se enciende el núcleo con el cursor encima |
-| `cubo.nebulosa.intensidadCursor` / `.blanco` | 1,5 / 0,6 | Brillo extra con el cursor y cuánto se aclara a blanco lo más brillante |
-| `cubo.chispas.cantidad` / `.tamano` / `.intensidad` | 300 / 0,07 / 2,4 | Puntos de luz adentro, visibles por el cráter |
+| `cubo.cursor.radio` / `.profundidad` / `.firme` / `.cono` | 1,4 / 1,8 / 0,65 / 0,3 | Forma del cráter: ancho, hasta dónde llega, cuánto está abierto del todo y cuánto se angosta |
+| `cubo.cursor.empuje` / `.salida` / `.achicar` / `.giro` | 1 / 0,45 / 0,85 / 110° | Cuánto se corren a los costados y hacia la cámara, se achican y giran las piezas del cráter |
+| `cubo.cursor.luz` | 1,6 | Cuánto se enciende el núcleo con el cursor encima |
+| `cubo.nebulosa.intensidadCursor` / `.blanco` | 2,6 / 0,6 | Brillo extra con el cursor y cuánto se aclara a blanco lo más brillante |
+| `cubo.chispas.cantidad` / `.tamano` / `.intensidad` | 300 / 0,09 / 3,5 | Puntos de luz adentro, visibles por el cráter |
 | `cubo.chispas.subida` / `.vaiven` / `.blanco` | 0,12 / 0,06 / 0,55 | Velocidad, balanceo y centro blanco de las chispas |
 | `escena.grilla.celda` / `.grosor` / `.opacidad` | 64 px / 1 px / 0,07 | Grilla del fondo |
 | `escena.grilla.radio` / `.borde` / `.seguimiento` | 280 px / 0,65 / 0,12 | Círculo alrededor del cursor y cuánto lo sigue |

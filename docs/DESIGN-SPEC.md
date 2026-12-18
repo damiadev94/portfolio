@@ -51,11 +51,11 @@ Sale del cubo: metal claro sobre un espacio oscuro, con un núcleo encendido.
 
 ## Escena 3D
 
-- **Piezas:** cubos con bisel de 14 % del lado. 13 × 13 × 13 en computadora, 9 × 9 × 9 en celular. Metal: metalicidad 0,75, rugosidad 0,28, con marcas de cepillado y una variación mínima de tono entre piezas. En computadora, una capa de barniz suave encima (material físico).
+- **Piezas:** cubos con bisel de 14 % del lado. 8 × 8 × 8 en computadora, 7 × 7 × 7 en celular. Metal: metalicidad 0,75, rugosidad 0,28, con marcas de cepillado y una variación mínima de tono entre piezas. En computadora, una capa de barniz suave encima (material físico).
 - **Núcleo:** las piezas de adentro mezclan `metal` con `acento` según la distancia al centro. Una luz `acento` sale del centro y crece cuando el cubo se abre.
 - **Luz:** principal cálida desde arriba a la izquierda, con sombra suave sobre el piso. Contraluz frío desde atrás a la derecha. Reflejos de un estudio oscuro con cuatro paneles de luz: definen el bisel.
 - **Nebulosa:** nubes de luz `acento` en el centro del cubo, de un solo color, que se mueven muy despacio. Tenue armado y en S02; brillante en S03, detrás de la miniatura. Sin posproceso.
-- **Cursor sobre el cubo:** sobre el cubo armado se abre un cráter de 1,1 unidades de ancho que llega hasta el centro y se angosta hacia adentro. Las piezas se corren hasta 0,6, se achican 90 % y giran hasta 50°. Adentro la nebulosa sube de brillo y aparecen 300 chispas `acento` con centro blanco. Encima del cubo armado el cursor es la mano de enlace.
+- **Cursor sobre el cubo:** sobre el cubo armado se abre un cráter de 1,4 unidades de ancho que llega hasta el centro y se angosta hacia adentro. Las piezas se corren hasta 1 a los costados y 0,45 hacia la cámara, se achican 85 % y giran hasta 110°. Adentro la nebulosa sube de brillo y aparecen 300 chispas `acento` con centro blanco. Encima del cubo armado el cursor es la mano de enlace.
 - **Cursor sobre el fondo:** grilla blanca de 64 px y 1 px, 7 % de opacidad, solo en un círculo de 280 px alrededor del cursor con borde desvanecido. Se atenúa al 25 % sobre el cubo. Solo con mouse, se apaga en pausa.
 - **Respiración:** cada pieza cambia de tamaño entre 55 % y 100 % siguiendo una onda que sale del centro (ciclo de unos 3 s). El cubo entero se expande y contrae un 3,5 % (ciclo de unos 5 s).
 - **Arrastre:** gira con inercia. Inclinación máxima de ±63° en vertical. Sin arrastre, gira solo y muy lento.

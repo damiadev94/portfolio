@@ -43,8 +43,8 @@ Un solo canvas fijo detrás de todo el inicio. El cubo es el mismo objeto en tod
 | Dedo | Arrastrar en horizontal gira el cubo. El scroll vertical queda libre |
 | Si nadie lo usa | Gira solo, muy lento, y respira |
 | Scroll | El texto sube normal. El cubo queda fijo en su lugar |
-| Técnica | Three.js: 2197 piezas en una sola malla instanciada, con luz y sombra. CSS no puede hacer volumen ni luz |
-| Celular | 729 piezas. Cubo arriba, texto abajo |
+| Técnica | Three.js: 512 piezas (8 × 8 × 8) en una sola malla instanciada, con luz y sombra. CSS no puede hacer volumen ni luz |
+| Celular | 343 piezas (7 × 7 × 7). Cubo arriba, texto abajo |
 | Versión quieta | Cubo armado, sin respirar, y todo el texto |
 | Sin WebGL | Imagen A02 del cubo |
 | Assets | A02 |

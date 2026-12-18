@@ -284,6 +284,8 @@ export class Cubo {
             if (aparte > RADIO_MINIMO) {
               this.posicion.addScaledVector(this.lateral, (efecto * cursor.empuje) / aparte);
             }
+            // Y saltan hacia la cámara (contra el rayo): el cráter estalla, no solo se hunde.
+            this.posicion.addScaledVector(estado.direccionCursor, -efecto * cursor.salida);
             escala *= 1 - efecto * cursor.achicar;
             giroCrater = efecto * GIRO_CURSOR * (azar * 2 - 1);
           }
