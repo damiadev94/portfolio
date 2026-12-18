@@ -73,17 +73,33 @@ export const cubo = {
     mouse: {
       x: 5.7, // 0–15 ° · giro horizontal con el cursor, sin arrastrar
       y: 3.4, // 0–15 ° · inclinación vertical con el cursor
-      suavizado: 0.08, // 0,01–1 · por cuadro · 1 = sigue al cursor sin retardo
+      suavizado: 0.05, // 0,01–1 · por cuadro · 1 = sigue al cursor sin retardo
     },
   },
 
   cursor: {
-    // Reacción al pasar el mouse sobre el cubo armado. No hay en el celular ni quieto.
-    radio: 1.1, // 0,3–3 · unidades · alcance alrededor del cursor
-    empuje: 0.3, // 0–1 · unidades · cuánto salen las piezas cercanas
-    crecer: 0.25, // 0–1 · cuánto crecen las piezas cercanas
-    luz: 0.35, // 0–1 · cuánto se enciende el núcleo con el cursor encima
-    suavizado: 0.1, // 0,01–1 · por cuadro · 1 = sigue al cursor sin retardo
+    // Cráter: el cubo armado se abre donde está el cursor y deja ver el interior.
+    // No hay en el celular ni quieto.
+    radio: 1.1, // 0,3–2 · unidades · ancho del cráter en la superficie
+    profundidad: 1.7, // 0,3–2,5 · unidades desde la superficie · hasta dónde llega. 1,4 ≈ el centro
+    firme: 0.6, // 0–1 · fracción de la profundidad abierta del todo; el resto se cierra de a poco
+    cono: 0.45, // 0–1 · cuánto se angosta hacia adentro. 0 = túnel recto
+    empuje: 0.6, // 0–1,5 · unidades · cuánto se corren las piezas hacia los costados
+    achicar: 0.9, // 0–1 · cuánto se achican las piezas del cráter. 1 = desaparecen
+    giro: 50, // 0–180 ° · giro de las piezas que se corren
+    luz: 0.7, // 0–2 · cuánto se enciende el núcleo con el cursor encima
+    suavizado: 0.06, // 0,01–1 · por cuadro · 1 = sigue al cursor sin retardo
+  },
+
+  chispas: {
+    // Puntos de luz que flotan y suben adentro del cubo. Se ven por el cráter del cursor.
+    cantidad: 300, // 0–800 · solo en computadora con mouse
+    radio: 1.05, // 0,3–1,5 · unidades · esfera donde flotan
+    tamano: 0.07, // 0,01–0,2 · unidades
+    subida: 0.12, // 0–0,5 · unidades por segundo
+    vaiven: 0.06, // 0–0,3 · unidades · balanceo de costado
+    blanco: 0.55, // 0–1 · cuánto blanco en el centro de cada punto. El resto es acento
+    intensidad: 2.4, // 0–4 · brillo con el cursor encima. Sin cursor, apagadas
   },
 
   nebulosa: {
@@ -98,15 +114,23 @@ export const cubo = {
     velocidad: 0.04, // 0–0,3 · cuánto se mueve el ruido por segundo
     escalaRuido: 2.4, // 0,5–6 · tamaño de las nubes. Más = más chicas
     contraste: 0.55, // 0–1 · cuánto se recortan las nubes. Más = más huecos oscuros
+    intensidadCursor: 1.5, // 0–3 · cuánto sube con el cursor encima del cubo armado
+    blanco: 0.6, // 0–1 · cuánto se aclara hacia blanco lo más brillante. 0 = solo acento
   },
 
   recorrido: {
     // Scroll del inicio, en pantallas (1 = alto de la ventana).
-    scrub: 1.6, // true · 0,3–3 s · cuánto tarda en alcanzar al scroll. Más = más suave, menos pegado
-    ease: 'sine.inOut', // curva GSAP de cada tramo. 'sine' es la más suave
+    suavizado: 1.4, // 0,3–3 s · cuánto tarda en alcanzar al scroll, arrancando y frenando de a poco. Más = más suave, menos pegado
+    ease: 'power2.inOut', // curva GSAP de cada tramo. 'sine.inOut' más pareja, 'power3.inOut' más marcada
     abre: [0.85, 0.05], // pantallas antes de que S02 quede fija: empieza y termina de abrirse y centrarse
     pasaje: [0.95, 0.05], // pantallas antes de que S03 quede fija: el cubo viaja hacia la miniatura
     cierra: [0.1, 0.9], // pantallas después de que S03 termina: se vuelve a armar (cuando exista S04)
+  },
+
+  clic: {
+    // Clic en el cubo armado: baja hasta S02. Con pausa o movimiento reducido, salta sin animar.
+    duration: 1.8, // 0,6–3 s · duración del viaje
+    ease: 'power2.inOut', // curva GSAP del viaje
   },
 
   enfoque: {
@@ -207,6 +231,18 @@ export const escena = {
     near: 12, // 0–50 · unidades · donde empieza
     far: 30, // 0–80 · unidades · donde tapa todo
   },
+
+  grilla: {
+    // Grilla blanca en el fondo, revelada en un círculo alrededor del cursor. Solo con mouse.
+    celda: 64, // 16–160 px · lado de cada cuadrado
+    grosor: 1, // 0,5–3 px · ancho de las líneas
+    opacidad: 0.07, // 0–0,3 · en el centro del círculo
+    radio: 280, // 80–600 px · alcance del círculo
+    borde: 0.65, // 0–1 · fracción del radio que se desvanece. 1 = todo degradé, 0 = borde duro
+    seguimiento: 0.12, // 0,01–1 · por cuadro · 1 = pegado al cursor
+    fundido: 0.5, // 0,1–2 s · aparece o se va al entrar o salir el cursor
+    sobreCubo: 0.25, // 0–1 · cuánto queda encima del cubo armado. 0 = se apaga
+  },
 } as const;
 
 // ─── Interfaz ───────────────────────────────────────────────────────────────
@@ -223,9 +259,13 @@ export const ui = {
     y: 24, // 8–48 px · recorrido de abajo hacia arriba
   },
   revelar: {
-    duration: 0.9, // 0,6–0,9 s · texto de S02 y S03 al llegar a pantalla
-    stagger: 0.12, // 0–0,3 s · desfase entre los puntos que entran juntos
-    umbral: 0.15, // 0–1 · parte del elemento que tiene que verse para que entre
+    // Texto de S02 y S03: aparece de a una línea, atado al scroll (va y vuelve con él).
+    inicio: 'top 80%', // ScrollTrigger · cuando el borde de arriba de la escena toca el 80 % de la pantalla
+    fin: 'top 5%', // ScrollTrigger · cuando la escena está por quedar fija: ya se ve todo
+    y: 24, // 0–48 px · recorrido de abajo hacia arriba
+    solapamiento: 0.55, // 0–1 · cuánto se pisa una línea con la siguiente. 0 = de a una, 1 = todas juntas
+    ease: 'power2.inOut', // curva GSAP de cada línea
+    scrub: 0.6, // true · 0–2 s · cuánto tarda en alcanzar al scroll
   },
   enlace: {
     duration: 0.25, // 0,15–0,4 s · subrayado de izquierda a derecha
@@ -250,8 +290,6 @@ export const variablesCss = [
   `--ui-entrada-delay: ${segundosCss(ui.entrada.delay)}`,
   `--ui-entrada-stagger: ${segundosCss(ui.entrada.stagger)}`,
   `--ui-entrada-y: ${ui.entrada.y}px`,
-  `--ui-revelar: ${segundosCss(ui.revelar.duration)}`,
-  `--ui-revelar-stagger: ${segundosCss(ui.revelar.stagger)}`,
   `--ui-enlace: ${segundosCss(ui.enlace.duration)}`,
   `--ui-boton-flecha-x: ${ui.boton.flechaX}px`,
 ].join('; ');

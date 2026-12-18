@@ -34,11 +34,7 @@ const LINEAS_CEPILLADO = 420;
 const RADIO_MINIMO = 1e-4;
 /** Tope de la corrección de perspectiva para piezas que pasan muy cerca de la cámara. */
 const PROFUNDIDAD_MINIMA = 0.5;
-
-/** Suave al llegar, sin rebote. */
-function salidaCubica(valor: number): number {
-  return 1 - (1 - valor) ** 3;
-}
+const GIRO_CURSOR = cursor.giro * RADIANES;
 
 /** Arranca y llega con velocidad cero: la apertura no tiene tirones. */
 function suavizar(valor: number): number {
@@ -105,8 +101,10 @@ export interface EstadoCubo {
   apertura: number;
   recorte: Recorte | null;
   hueco: Hueco | null;
-  /** Punto del cursor en coordenadas del cubo. */
+  /** Punto donde el rayo del cursor entra al cubo, en coordenadas del cubo. */
   cursor: Vector3;
+  /** Hacia dónde va ese rayo, en coordenadas del cubo. Normalizado. */
+  direccionCursor: Vector3;
   /** De 0 a 1: 0 sin cursor encima. */
   fuerzaCursor: number;
   /** Distancia de la cámara al centro del cubo: corrige la perspectiva del hueco y el recorte. */
@@ -136,6 +134,8 @@ export class Cubo {
   private readonly giro = new Euler();
   private readonly enMundo = new Vector3();
   private readonly posicion = new Vector3();
+  private readonly relativo = new Vector3();
+  private readonly lateral = new Vector3();
   private readonly escala = new Vector3();
 
   constructor(porLado: number, segmentosBisel: number, conMaterialFisico: boolean) {
@@ -230,7 +230,7 @@ export class Cubo {
     const tramoApertura = Math.max(1e-6, 1 - apertura.escalonado);
     const abierto = progresoApertura > 0;
     // El cursor solo mueve el cubo armado.
-    const fuerzaCursor = estado.fuerzaCursor * (1 - suavizar(progresoApertura));
+    const fuerzaCursor = suavizar(estado.fuerzaCursor) * (1 - suavizar(progresoApertura));
     const conCursor = fuerzaCursor > 0.001;
     const ejeRecorte = recorte?.eje === 'y' ? 1 : 0;
     const conRecorte = recorte !== null && recorte.peso > 0;
@@ -253,7 +253,7 @@ export class Cubo {
 
       if (estado.entrada < 1) {
         const retraso = (distancia / this.distanciaMaxima) * escalonado;
-        escala *= salidaCubica(limitar((estado.entrada - retraso) / tramoPieza, 0, 1));
+        escala *= suavizar(limitar((estado.entrada - retraso) / tramoPieza, 0, 1));
       }
 
       const base = indice * 3;
@@ -265,18 +265,36 @@ export class Cubo {
         )
         .multiplyScalar(pulso);
 
+      // Cráter: las piezas cerca del rayo del cursor se corren a los costados y se achican,
+      // y dejan ver el interior. Se angosta hacia adentro y no pasa del centro: atrás queda cerrado.
+      let giroCrater = 0;
       if (conCursor) {
-        // Las piezas cerca del cursor salen hacia afuera y crecen, con caída suave.
-        const cerca = this.posicion.distanceTo(estado.cursor);
-        if (cerca < cursor.radio) {
-          const efecto = fuerzaCursor * suavizar(1 - cerca / cursor.radio);
-          const largo = this.posicion.length() || 1;
-          this.posicion.multiplyScalar(1 + (efecto * cursor.empuje) / largo);
-          escala *= 1 + efecto * cursor.crecer;
+        this.relativo.copy(this.posicion).sub(estado.cursor);
+        const adentro = this.relativo.dot(estado.direccionCursor);
+        if (adentro < cursor.profundidad) {
+          // Lo que la pieza está corrida del eje del rayo.
+          this.lateral.copy(estado.direccionCursor).multiplyScalar(-adentro).add(this.relativo);
+          const aparte = this.lateral.length();
+          const hondo = limitar(adentro / cursor.profundidad, 0, 1);
+          const radio = cursor.radio * (1 - cursor.cono * hondo);
+          if (aparte < radio) {
+            // Abierto del todo hasta `firme`; de ahí al fondo se cierra de a poco.
+            const cierre = limitar((hondo - cursor.firme) / Math.max(1e-6, 1 - cursor.firme), 0, 1);
+            const efecto = fuerzaCursor * suavizar(1 - aparte / radio) * (1 - suavizar(cierre));
+            if (aparte > RADIO_MINIMO) {
+              this.posicion.addScaledVector(this.lateral, (efecto * cursor.empuje) / aparte);
+            }
+            escala *= 1 - efecto * cursor.achicar;
+            giroCrater = efecto * GIRO_CURSOR * (azar * 2 - 1);
+          }
         }
       }
 
       let rotacion = this.rotacionNula;
+      if (giroCrater !== 0 && !abierto) {
+        this.giro.set(giroCrater, giroCrater * 0.7, 0);
+        rotacion = this.rotacion.setFromEuler(this.giro);
+      }
       if (abierto) {
         // Cada pieza arranca en su momento: el cubo se abre de a poco, no en bloque.
         const propio = suavizar(
@@ -286,7 +304,7 @@ export class Cubo {
         this.posicion.multiplyScalar(1 + propio * alejar);
         escala *=
           1 - propio * (this.esBorde[indice] === 1 ? apertura.achicarExterior : apertura.achicarInterior);
-        this.giro.set(propio * azar * GIRO_X, propio * azar * GIRO_Y, 0);
+        this.giro.set(propio * azar * GIRO_X + giroCrater, propio * azar * GIRO_Y + giroCrater * 0.7, 0);
         rotacion = this.rotacion.setFromEuler(this.giro);
 
         if (enPantalla) {
@@ -302,7 +320,7 @@ export class Cubo {
             // r' = (r^n + 1)^(1/n): nada queda adentro y lo de lejos casi no se mueve.
             // El hueco se libera antes que la apertura: cuando el cubo va por la mitad, ya no
             // queda ninguna pieza adentro, aunque todavía no se haya separado del todo.
-            const peso = limitar(Math.max(propio, progresoApertura) * 2, 0, 1);
+            const peso = suavizar(limitar(Math.max(propio, progresoApertura) * 2, 0, 1));
             const forma = enfoque.forma;
             const dx = (pantallaX - hueco.x) / hueco.mitadAncho;
             const dy = (pantallaY - hueco.y) / hueco.mitadAlto;
@@ -327,7 +345,7 @@ export class Cubo {
 
           if (conRecorte && recorte) {
             const valor = (ejeRecorte === 1 ? this.enMundo.y : this.enMundo.x) * perspectiva;
-            const visible = limitar((valor - recorte.limite) / apertura.bordeTexto, 0, 1);
+            const visible = suavizar(limitar((valor - recorte.limite) / apertura.bordeTexto, 0, 1));
             // Al cubo: a medio camino ya es chica, y no quedan puntitos sobre el texto.
             escala *= (1 - propio * recorte.peso * (1 - visible)) ** 3;
           }

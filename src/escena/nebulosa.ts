@@ -2,7 +2,8 @@
  * Nebulosa: un brillo del acento adentro del cubo.
  * Armado se insinúa entre las piezas; al abrirse queda al descubierto, detrás de la miniatura.
  * Son unos pocos planos de frente a la cámara con nubes de ruido. Suman luz: no tapan nada.
- * Un solo color, sin posproceso.
+ * Un solo color: lo más brillante se aclara hacia blanco, como una luz fluorescente. Sin posproceso.
+ * Con el cursor sobre el cubo armado se enciende más: se ve por el cráter.
  */
 import {
   AdditiveBlending,
@@ -33,6 +34,7 @@ const FRAGMENTOS = /* glsl */ `
   uniform float uEscala;
   uniform float uContraste;
   uniform float uSemilla;
+  uniform float uBlanco;
   varying vec2 vUv;
 
   float azar(vec2 p) {
@@ -72,7 +74,8 @@ const FRAGMENTOS = /* glsl */ `
     vec2 q = centro * uEscala + uSemilla;
     float nubes = capas(q + vec2(uTiempo, -uTiempo * 0.7) + capas(q * 1.7 - uTiempo * 0.5));
     float brillo = caida * smoothstep(uContraste * 0.6, 1.0, nubes);
-    gl_FragColor = vec4(uColor * brillo * uIntensidad, 1.0);
+    vec3 color = mix(uColor, vec3(1.0), uBlanco * smoothstep(0.45, 1.0, brillo));
+    gl_FragColor = vec4(color * brillo * uIntensidad, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
@@ -99,6 +102,7 @@ export class Nebulosa {
           uEscala: { value: nebulosa.escalaRuido * (1 + capa * 0.35) },
           uContraste: { value: nebulosa.contraste },
           uSemilla: { value: capa * 17.3 },
+          uBlanco: { value: nebulosa.blanco },
         },
         transparent: true,
         blending: AdditiveBlending,
@@ -121,11 +125,19 @@ export class Nebulosa {
    * @param conMiniatura de 0 a 1: abierta en S03. Ahí brilla del todo, detrás de la miniatura.
    *   En S02 queda tenue, porque está detrás del texto.
    * @param mirada orientación de la cámara, para que cada plano quede de frente.
+   * @param cursor de 0 a 1: el cursor sobre el cubo armado.
    */
-  actualizar(segundos: number, apertura: number, conMiniatura: number, mirada: Quaternion): void {
+  actualizar(
+    segundos: number,
+    apertura: number,
+    conMiniatura: number,
+    mirada: Quaternion,
+    cursor: number,
+  ): void {
     const conTexto =
       nebulosa.intensidad + (nebulosa.intensidadTexto - nebulosa.intensidad) * apertura;
-    const intensidad = conTexto + (nebulosa.intensidadAbierta - conTexto) * conMiniatura;
+    const intensidad =
+      conTexto + (nebulosa.intensidadAbierta - conTexto) * conMiniatura + nebulosa.intensidadCursor * cursor;
     const tamano = nebulosa.tamano + (nebulosa.tamanoAbierto - nebulosa.tamano) * apertura;
     const tiempo = segundos * nebulosa.velocidad;
     for (let capa = 0; capa < this.planos.length; capa++) {

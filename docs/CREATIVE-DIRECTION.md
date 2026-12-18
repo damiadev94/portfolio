@@ -25,7 +25,7 @@ Asombro (un cubo sólido que respira y se puede agarrar) → curiosidad (al baja
 - **Protagonista:** el cubo. En computadora 13 × 13 × 13 piezas, en celular 9 × 9 × 9. Las piezas de afuera son de metal claro y el núcleo es `acento`.
 - **Respiración:** una onda sale del centro y cambia el tamaño de cada pieza; el cubo entero se expande y se contrae apenas. Es lento y constante, nunca nervioso.
 - **Hilo conductor:** el cubo. Se abre una sola vez al llegar a S02: va al centro y sus piezas rodean el texto. Sigue abierto hasta S03, donde viaja con una curva suave hasta el lugar de la miniatura y la rodea. Se vuelve a armar en S04 (cambio del 2026-12-18; antes se abría recién en S03).
-- **Cursor:** sobre el cubo armado, las piezas cercanas salen un poco y crecen, y el núcleo se enciende apenas.
+- **Cursor:** sobre el cubo armado se abre un cráter donde apunta y deja ver el interior: la nebulosa más encendida y chispas de luz que suben despacio, como un espacio profundo adentro del cubo. Sobre el fondo, una grilla blanca tenue aparece solo alrededor del cursor, como si la linterna descubriera el plano. (Cambio del 2026-12-18, pedido de Damian; antes las piezas solo salían y crecían.)
 - **Personas:** no aparecen. Damian está en su nombre y en su forma de explicar.
 
 ## Voz
@@ -37,7 +37,7 @@ Asombro (un cubo sólido que respira y se puede agarrar) → curiosidad (al baja
 ## Este sitio nunca
 
 1. Muestra el cubo como un protector de pantalla: siempre responde al cursor, al dedo o al scroll.
-2. Usa partículas planas, brillos de neón ni estética cripto. Las piezas son sólidas, con luz y sombra. La única luz que brilla es la nebulosa `acento`, y solo adentro del cubo.
+2. Usa partículas planas, brillos de neón ni estética cripto. Las piezas son sólidas, con luz y sombra. La única luz que brilla es la de adentro del cubo, en `acento`: la nebulosa y las chispas que se ven por el cráter del cursor (excepción aprobada el 2026-12-18).
 3. Tapa un texto con piezas mientras se lee. Cuando el cubo se abre, las piezas rodean el texto (S02) o dejan libre su columna (S03).
 4. Pierde fluidez en un celular de gama media. Si no llega, se usan menos piezas, no menos idea.
 5. Mueve algo que no se pueda pausar o que no tenga versión quieta.

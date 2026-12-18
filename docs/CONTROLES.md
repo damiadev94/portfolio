@@ -40,7 +40,7 @@ Atajos de palabras comunes, para cuando no te acordás del nombre:
 | Más lento / rápido | `duration` | `timeScale` |
 | Más suave al frenar | `ease` más fuerte (`power2` → `power4` / `expo`) | `duration` ↑ |
 | Más “de a uno” | `stagger` ↑ | |
-| Que el scroll lo siga más pegado | `scrub` ↓ (`1` → `0.5`, `true` = sin retardo) | |
+| Que el scroll lo siga más pegado | `scrub` ↓ (`1` → `0.5`, `true` = sin retardo). En el cubo del inicio: `cubo.recorrido.suavizado` ↓ | |
 
 ---
 
@@ -334,14 +334,22 @@ Unidades del archivo: ángulos en grados, tiempos en segundos (como GSAP). El c�
 | `cubo.arrastre.inercia` | 0,95 | Cuánto desliza al soltar |
 | `cubo.respiracion.ritmoEnfoque` | 0,5 | Velocidad de la respiración en S02 (0,5 = la mitad) |
 | `cubo.respiracion.cambioRitmo` | 1,2 s | Cuánto tarda en pasar de un ritmo al otro |
-| `cubo.recorrido.scrub` | 1,6 s | Qué tan pegado al scroll va el cubo. Más = más suave |
-| `cubo.recorrido.ease` | `'sine.inOut'` | Curva de cada tramo (ease-in-out) |
+| `cubo.recorrido.suavizado` | 1,4 s | Cuánto tarda el cubo en alcanzar al scroll, arrancando y frenando de a poco. Más = más suave |
+| `cubo.recorrido.ease` | `'power2.inOut'` | Curva de cada tramo (ease-in-out). `'sine.inOut'` más pareja |
+| `cubo.clic.duration` / `.ease` | 1,8 s / `'power2.inOut'` | Viaje hasta S02 al hacer clic en el cubo armado |
 | `cubo.recorrido.abre` / `.pasaje` / `.cierra` | [0,85, 0,05] / [0,95, 0,05] / [0,1, 0,9] | Tramos en pantallas: se abre hacia S02, viaja a S03, se arma al salir |
 | `cubo.enfoque.margen` | 64 px | Aire entre el texto de S02 y las piezas |
 | `cubo.enfoque.forma` | 4 | Forma del hueco: 2 elipse, más = rectángulo redondeado |
 | `cubo.enfoque.distanciaCamara` | 1 | Tamaño del cubo abierto en S02 (menos = más grande) |
-| `cubo.cursor.radio` / `.empuje` / `.crecer` | 1,1 / 0,3 / 0,25 | Reacción al cursor sobre el cubo armado |
-| `cubo.cursor.luz` | 0,35 | Cuánto se enciende el núcleo con el cursor encima |
+| `cubo.cursor.radio` / `.profundidad` / `.firme` / `.cono` | 1,1 / 1,7 / 0,6 / 0,45 | Forma del cráter: ancho, hasta dónde llega, cuánto está abierto del todo y cuánto se angosta |
+| `cubo.cursor.empuje` / `.achicar` / `.giro` | 0,6 / 0,9 / 50° | Cuánto se corren, se achican y giran las piezas del cráter |
+| `cubo.cursor.luz` | 0,7 | Cuánto se enciende el núcleo con el cursor encima |
+| `cubo.nebulosa.intensidadCursor` / `.blanco` | 1,5 / 0,6 | Brillo extra con el cursor y cuánto se aclara a blanco lo más brillante |
+| `cubo.chispas.cantidad` / `.tamano` / `.intensidad` | 300 / 0,07 / 2,4 | Puntos de luz adentro, visibles por el cráter |
+| `cubo.chispas.subida` / `.vaiven` / `.blanco` | 0,12 / 0,06 / 0,55 | Velocidad, balanceo y centro blanco de las chispas |
+| `escena.grilla.celda` / `.grosor` / `.opacidad` | 64 px / 1 px / 0,07 | Grilla del fondo |
+| `escena.grilla.radio` / `.borde` / `.seguimiento` | 280 px / 0,65 / 0,12 | Círculo alrededor del cursor y cuánto lo sigue |
+| `escena.grilla.fundido` / `.sobreCubo` | 0,5 s / 0,25 | Aparece o se va, y cuánto queda encima del cubo |
 | `cubo.nebulosa.intensidad` / `.intensidadTexto` / `.intensidadAbierta` | 0,35 / 0,3 / 0,9 | Brillo adentro: armado, en S02 y en S03 |
 | `cubo.nebulosa.tamano` / `.tamanoAbierto` | 4,2 / 7,5 | Tamaño de la nebulosa armado y abierto |
 | `cubo.nebulosa.velocidad` / `.escalaRuido` / `.contraste` | 0,04 / 2,4 / 0,55 | Movimiento y forma de las nubes |
@@ -380,8 +388,8 @@ Unidades del archivo: ángulos en grados, tiempos en segundos (como GSAP). El c�
 | `ui.entrada.delay` | 0,4 s | `--ui-entrada-delay` | Espera antes de la primera línea |
 | `ui.entrada.stagger` | 0,067 s | `--ui-entrada-stagger` | Desfase entre líneas |
 | `ui.entrada.y` | 24 px | `--ui-entrada-y` | Recorrido de las entradas |
-| `ui.revelar.duration` | 0,9 s | `--ui-revelar` | Texto de S02 y S03 al llegar a pantalla |
-| `ui.revelar.stagger` | 0,12 s | `--ui-revelar-stagger` | Desfase entre los puntos que entran juntos |
-| `ui.revelar.umbral` | 0,15 | — | Parte del elemento visible para que entre |
+| `ui.revelar.inicio` / `.fin` | `'top 80%'` / `'top 5%'` | — | Tramo de scroll en que entra el texto de S02 y S03 |
+| `ui.revelar.y` / `.solapamiento` | 24 px / 0,55 | — | Recorrido y cuánto se pisa una línea con la siguiente |
+| `ui.revelar.ease` / `.scrub` | `'power2.inOut'` / 0,6 s | — | Curva de cada línea y cuánto tarda en alcanzar al scroll |
 | `ui.enlace.duration` | 0,25 s | `--ui-enlace` | Subrayado de los enlaces |
 | `ui.boton.flechaX` | 6 px | `--ui-boton-flecha-x` | Avance de la flecha del botón |

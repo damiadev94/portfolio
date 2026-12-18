@@ -52,7 +52,9 @@ export class Miniatura {
    * @param escalaBase 1 en computadora, `escalaCelular` en el celular.
    */
   actualizar(progreso: number, escalaBase: number): void {
-    const visible = Math.max(0, (progreso - miniatura.apareceDesde) / (1 - miniatura.apareceDesde));
+    const lineal = Math.max(0, (progreso - miniatura.apareceDesde) / (1 - miniatura.apareceDesde));
+    // Aparece y termina de aparecer de a poco (smoothstep), sin corte al empezar.
+    const visible = lineal * lineal * (3 - 2 * lineal);
     // Siempre se dibuja, aunque sea transparente: así el material se compila al cargar
     // y no en medio del scroll.
     this.material.opacity = visible;

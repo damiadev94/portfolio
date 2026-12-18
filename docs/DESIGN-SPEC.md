@@ -55,7 +55,8 @@ Sale del cubo: metal claro sobre un espacio oscuro, con un núcleo encendido.
 - **Núcleo:** las piezas de adentro mezclan `metal` con `acento` según la distancia al centro. Una luz `acento` sale del centro y crece cuando el cubo se abre.
 - **Luz:** principal cálida desde arriba a la izquierda, con sombra suave sobre el piso. Contraluz frío desde atrás a la derecha. Reflejos de un estudio oscuro con cuatro paneles de luz: definen el bisel.
 - **Nebulosa:** nubes de luz `acento` en el centro del cubo, de un solo color, que se mueven muy despacio. Tenue armado y en S02; brillante en S03, detrás de la miniatura. Sin posproceso.
-- **Cursor:** sobre el cubo armado, las piezas a menos de 1,1 unidades del cursor salen hasta 0,3 y crecen hasta 25 %.
+- **Cursor sobre el cubo:** sobre el cubo armado se abre un cráter de 1,1 unidades de ancho que llega hasta el centro y se angosta hacia adentro. Las piezas se corren hasta 0,6, se achican 90 % y giran hasta 50°. Adentro la nebulosa sube de brillo y aparecen 300 chispas `acento` con centro blanco. Encima del cubo armado el cursor es la mano de enlace.
+- **Cursor sobre el fondo:** grilla blanca de 64 px y 1 px, 7 % de opacidad, solo en un círculo de 280 px alrededor del cursor con borde desvanecido. Se atenúa al 25 % sobre el cubo. Solo con mouse, se apaga en pausa.
 - **Respiración:** cada pieza cambia de tamaño entre 55 % y 100 % siguiendo una onda que sale del centro (ciclo de unos 3 s). El cubo entero se expande y contrae un 3,5 % (ciclo de unos 5 s).
 - **Arrastre:** gira con inercia. Inclinación máxima de ±63° en vertical. Sin arrastre, gira solo y muy lento.
 - **Apertura:** las piezas exteriores se alejan del centro entre 1,75 y 2,5 veces su distancia (valor del prototipo aprobado, 2026-12-18) y giran un poco. Las de adentro se achican hasta desaparecer. Se abre al llegar a S02 y rodea el texto con 64 px de aire; en S03 viaja hasta la miniatura (16:9), que aparece en el centro, de frente a la cámara.
@@ -63,8 +64,9 @@ Sale del cubo: metal claro sobre un espacio oscuro, con un núcleo encendido.
 ## Movimiento
 
 - **Carácter:** orgánico en el cubo (respira), preciso en la interfaz (entra y frena).
-- **Curva de interfaz:** `cubic-bezier(.16, 1, .3, 1)`. Microinteracciones de 150 a 250 ms. Entradas de texto de 600 a 900 ms, de abajo hacia arriba 24 px con opacidad.
-- **Apertura y viaje del cubo:** los maneja el scroll, no el tiempo, con scrub de 1,6 s y curva `sine.inOut`. Ida y vuelta sin saltos.
+- **Curva de interfaz:** `cubic-bezier(.16, 1, .3, 1)`. Microinteracciones de 150 a 250 ms. Entrada del hero de 600 ms por línea, de abajo hacia arriba 24 px con opacidad. En S02 y S03 la misma entrada va atada al scroll, de a una línea, con `power2.inOut`.
+- **Apertura y viaje del cubo:** los maneja el scroll, no el tiempo. El cubo alcanza al scroll en 1,4 s con un resorte sin rebote (arranca y frena de a poco) y cada tramo usa la curva `power2.inOut`. Ida y vuelta sin saltos.
+- **Clic en el cubo armado:** baja hasta S02 en 1,8 s con `power2.inOut`. Tocar la rueda o el dedo lo corta. Con pausa o movimiento reducido, salta sin animar.
 - **Pausa:** el control detiene la respiración y el giro automático. El cubo queda armado y quieto, pero se sigue abriendo con el scroll.
-- **Movimiento reducido:** sin respiración, giro automático ni reacción al cursor. El cubo no se abre: se funde al llegar a S02 y en S03 aparece la miniatura con un fundido.
+- **Movimiento reducido:** sin respiración, giro automático, reacción al cursor ni grilla. El texto está entero desde el principio. El cubo no se abre: se funde al llegar a S02 y en S03 aparece la miniatura con un fundido.
 - **Sin WebGL:** una imagen del cubo (A02) en el mismo lugar, con todo el texto.

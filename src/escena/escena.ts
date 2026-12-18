@@ -176,6 +176,10 @@ export class Escena {
     piso.rotation.x = -Math.PI / 2;
     piso.position.y = fondo.piso.y;
     piso.receiveShadow = true;
+    // Sin profundidad y antes que todo: la grilla del fondo se ve también sobre el piso.
+    // Nada lo atraviesa, así que el orden alcanza para que el cubo quede encima.
+    materialPiso.depthWrite = false;
+    piso.renderOrder = -1;
     this.escena.add(piso);
     this.soltables.push(geometriaPiso, materialPiso);
   }
@@ -239,6 +243,16 @@ export class Escena {
     return this.escalaPixel;
   }
 
+  /** Píxeles del dispositivo por píxel CSS, ya con el tope de controles. */
+  get pixeles(): number {
+    return this.renderer.getPixelRatio();
+  }
+
+  /** Píxeles del dispositivo que ocupa una unidad de escena a distancia 1. Para el tamaño de puntos. */
+  get escalaPuntos(): number {
+    return (this.alto * this.renderer.getPixelRatio()) / (2 * this.tangente);
+  }
+
   /** Distancia de la cámara al centro del cubo. */
   get distanciaCamara(): number {
     return this.distancia;
@@ -282,6 +296,7 @@ export class Escena {
 
   /**
    * Dónde toca el punto de la pantalla una caja, en coordenadas propias del objeto.
+   * `direccion` recibe hacia dónde va el rayo, en esas mismas coordenadas.
    * Devuelve false si no la toca.
    */
   tocaCaja(
@@ -292,10 +307,12 @@ export class Escena {
     objeto: Object3D,
     caja: Box3,
     destino: Vector3,
+    direccion?: Vector3,
   ): boolean {
     this.apuntar(x, y, ancho, alto);
     this.inversa.copy(objeto.matrixWorld).invert();
     this.rayo.ray.applyMatrix4(this.inversa);
+    direccion?.copy(this.rayo.ray.direction).normalize();
     return this.rayo.ray.intersectBox(caja, destino) !== null;
   }
 

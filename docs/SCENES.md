@@ -39,7 +39,7 @@ Un solo canvas fijo detrás de todo el inicio. El cubo es el mismo objeto en tod
 | Qué entiende la visita | Quién es, qué hace y cómo contactarlo, sin bajar |
 | Entrada, 0 a 1,2 s | Las piezas aparecen desde el centro hacia afuera, achicadas, y crecen hasta formar el cubo. Empieza a respirar |
 | Entrada, 0,4 a 1,2 s | Entran la etiqueta, el titular y el texto, de a una línea |
-| Cursor | Arrastrar gira el cubo con inercia. Sin arrastre, mover el mouse lo inclina un poco. Sobre el cubo, las piezas cercanas salen un poco y crecen, y el núcleo se enciende apenas |
+| Cursor | Arrastrar gira el cubo con inercia. Sin arrastre, mover el mouse lo inclina un poco. Sobre el cubo armado se abre un cráter donde está el cursor: adentro se ven la nebulosa y chispas de luz que suben. Sobre el fondo aparece una grilla blanca tenue en un círculo alrededor del cursor. Un clic en el cubo baja hasta S02 |
 | Dedo | Arrastrar en horizontal gira el cubo. El scroll vertical queda libre |
 | Si nadie lo usa | Gira solo, muy lento, y respira |
 | Scroll | El texto sube normal. El cubo queda fijo en su lugar |
@@ -62,7 +62,7 @@ Un solo canvas fijo detrás de todo el inicio. El cubo es el mismo objeto en tod
 > **Código liviano.** Uso la técnica más simple que logre la escena, para que cargue rápido en un celular.
 
 - **Cubo:** al llegar, se abre y viaja al centro de la pantalla con una curva suave. Sus piezas rodean el texto sin taparlo. Respira más lento. Adentro, la nebulosa queda tenue para no restarle contraste al texto. (Cambio del 2026-12-18; antes solo respiraba más lento.)
-- **Texto:** al centro, en las columnas 4 a 9. Entra de a un punto al llegar a pantalla. La escena queda fija una pantalla.
+- **Texto:** al centro, en las columnas 4 a 9. Entra de a una línea atado al scroll (fundido y 24 px hacia arriba): al bajar aparece, al subir se va. Ya está entero cuando la escena queda fija, una pantalla. Lo mismo en S03.
 - **Versión quieta:** el cubo se funde y queda solo el texto.
 - **Ancla:** `#enfoque`
 

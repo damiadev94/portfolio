@@ -26,7 +26,7 @@ paths:
 
 - Una sola malla instanciada para todas las piezas. Actualizá matrices, no crees objetos por cuadro.
 - Valores de respiración, apertura, luz, material, duraciones y curvas solo desde `src/config/controles.ts`. Nada de números sueltos en el código ni en el CSS.
-- La apertura la maneja el scroll (GSAP ScrollTrigger con `scrub`), no un temporizador. Tiene que ir y volver sin saltos.
+- La apertura la maneja el scroll (GSAP ScrollTrigger y un suavizado sin rebote en `recorrido.ts`), no un temporizador. Tiene que ir y volver sin saltos.
 - Curva de interfaz `cubic-bezier(.16, 1, .3, 1)`. El cubo respira con seno, nunca rebota.
 - Metas: 60 cuadros por segundo en computadora, 30 o más en un celular de gama media. Si no llega, bajá la cantidad de piezas o la sombra, no la idea.
 - El video V01 se carga recién cerca de S03 y se pausa fuera de pantalla.

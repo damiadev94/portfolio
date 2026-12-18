@@ -62,9 +62,6 @@ import Proyectos from '../scenes/s03-proyectos/Proyectos.astro';
 
 <script>
   import { iniciarCubo } from '../escena/inicio';
-  import { revelarAlLlegar } from '../lib/revelar';
-
-  revelarAlLlegar();
 
   const proyectos = document.querySelector<HTMLElement>('[data-escena="proyectos"]');
   const { enlace, imagen, video, videoCelular } = proyectos?.dataset ?? {};
@@ -83,8 +80,11 @@ import Proyectos from '../scenes/s03-proyectos/Proyectos.astro';
       : null;
 
   // GSAP llega después del primer cuadro del cubo: no demora el hero.
-  import('../escena/recorrido').then(
-    ({ conectarRecorrido }) => conectarRecorrido(cubo),
+  Promise.all([import('../escena/recorrido'), import('../lib/revelar')]).then(
+    ([{ conectarRecorrido }, { revelarConScroll }]) => {
+      revelarConScroll();
+      conectarRecorrido(cubo);
+    },
     (error: unknown) => console.error('No se pudo cargar el scroll del inicio', error),
   );
 </script>

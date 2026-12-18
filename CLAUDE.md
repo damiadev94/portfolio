@@ -27,8 +27,8 @@ Astro estático · CSS propio con tokens en `src/styles/tokens.css` · Three.js 
 - `src/config/site.ts`: nombre, enlaces de WhatsApp, Instagram y LinkedIn
 - `src/styles/tokens.css`: colores, tipografía, grilla y curvas de `DESIGN-SPEC.md`
 - `src/config/controles.ts`: todos los valores que se ajustan a ojo (cubo, escena 3D e interfaz). Único lugar para esos números; llegan al CSS como variables `--ui-*` y `--fondo`. Nombres y rangos en `docs/CONTROLES.md`
-- `src/escena/`: el cubo. `cubo.ts` (malla, respiración, apertura), `escena.ts` (renderer, luces, cámara), `miniatura.ts` (A01 y V01 en el centro), `nebulosa.ts` (brillo acento adentro), `inicio.ts` (loop, arrastre, cursor, pausa) y `recorrido.ts` (scroll de S02 y S03 con GSAP ScrollTrigger). Leen sus valores de `controles.ts`. Un solo canvas fijo para todo el inicio
-- `src/lib/`: `movimiento.ts` (pausa y movimiento reducido) y `revelar.ts` (texto que entra al llegar a pantalla)
+- `src/escena/`: el cubo. `cubo.ts` (malla, respiración, apertura), `escena.ts` (renderer, luces, cámara), `miniatura.ts` (A01 y V01 en el centro), `nebulosa.ts` (brillo acento adentro), `chispas.ts` (puntos de luz adentro, con el cursor), `grilla.ts` (grilla del fondo alrededor del cursor), `inicio.ts` (loop, arrastre, cursor, pausa) y `recorrido.ts` (scroll de S02 y S03 con GSAP ScrollTrigger). Leen sus valores de `controles.ts`. Un solo canvas fijo para todo el inicio
+- `src/lib/`: `movimiento.ts` (pausa y movimiento reducido) y `revelar.ts` (texto de S02 y S03 que entra atado al scroll)
 - `public/proyectos/caudal/`: miniatura A01 y loops V01
 - `prototipos/`: bocetos aprobados como referencia. No se importan desde `src/`
 - `src/scenes/sNN-nombre/`: una carpeta por escena

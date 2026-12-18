@@ -1,6 +1,8 @@
 /**
  * El cubo del inicio: un solo canvas fijo para S01, S02 y S03.
- * S01: armado a la derecha. Respira, gira solo, se arrastra y reacciona al cursor.
+ * S01: armado a la derecha. Respira, gira solo y se arrastra. Con el cursor encima se abre un cráter
+ * que deja ver la nebulosa y las chispas de adentro. Un clic lo lleva a S02.
+ * Con mouse, una grilla en el fondo aparece alrededor del cursor.
  * S02: se abre, va al centro y rodea el texto. Respira más lento.
  * S03: viaja hasta el lugar de la miniatura y la rodea.
  * Quieto (pausa o movimiento reducido): armado, sin respirar ni girar solo. El arrastre y el
@@ -10,6 +12,8 @@ import { Box3, Vector3 } from 'three';
 import { Cubo, type Hueco, type Recorte } from './cubo';
 import { Miniatura } from './miniatura';
 import { Nebulosa } from './nebulosa';
+import { Grilla } from './grilla';
+import { Chispas } from './chispas';
 import { cubo } from '../config/controles';
 import { Escena, type Zona } from './escena';
 import { alCambiarMovimiento, esFundido, estaQuieto } from '../lib/movimiento';
@@ -29,6 +33,8 @@ const TOLERANCIA_CLIC = 6;
 /** La caja que detecta el cursor es un poco más grande que el cubo. */
 const MARGEN_CAJA_CURSOR = 1.15;
 const PROPORCION_MINIATURA = 9 / 16;
+/** Hasta esta apertura el cubo cuenta como armado: el clic lleva a S02. */
+const ARMADO_HASTA = 0.5;
 
 // controles.ts usa grados y segundos; acá se pasa a radianes por cuadro de 16 ms.
 const RADIANES = Math.PI / 180;
@@ -71,6 +77,8 @@ export interface CuboInicio {
   fijarRitmo(valor: number): void;
   /** Empieza a bajar V01. Se llama al acercarse a S03. */
   cargarVideo(): void;
+  /** Qué hacer con un clic en el cubo armado (el recorrido baja hasta S02). null lo quita. */
+  alTocarCubo(accion: (() => void) | null): void;
   soltar(): void;
 }
 
@@ -118,6 +126,9 @@ function crearContador(): ((ahora: number) => void) | null {
   };
 }
 
+/** Arranca y llega con velocidad cero. */
+const suavizar = (valor: number): number => valor * valor * (3 - 2 * valor);
+
 const interpolar = (desde: number, hasta: number, t: number): number => desde + (hasta - desde) * t;
 
 /** Devuelve null si no hay WebGL: la página queda con A02 y A01 en HTML. */
@@ -136,6 +147,9 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
   let cuboMalla: Cubo;
   let miniatura: Miniatura;
   let nebulosa: Nebulosa;
+  // Grilla y chispas solo con mouse: en el celular no hay cursor que las muestre.
+  let grilla: Grilla | null = null;
+  let chispas: Chispas | null = null;
   try {
     escena = new Escena(canvas, esComputadora);
     cuboMalla = new Cubo(
@@ -152,6 +166,12 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
     escena.agregar(cuboMalla.grupo);
     escena.agregar(nebulosa.grupo);
     escena.agregar(miniatura.malla);
+    if (conCursor) {
+      grilla = new Grilla();
+      chispas = new Chispas();
+      escena.agregar(grilla.malla);
+      escena.agregar(chispas.puntos);
+    }
   } catch (error) {
     marcarSinWebgl(error);
     return null;
@@ -190,9 +210,13 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
     esTactil: boolean;
   } | null = null;
   let sobreMiniatura = false;
+  let accionCubo: (() => void) | null = null;
   // Reacción al cursor: dónde está sobre el cubo y cuánta fuerza tiene.
   const cursorObjetivo = new Vector3();
   const cursorSuave = new Vector3();
+  const direccionObjetivo = new Vector3(0, 0, -1);
+  const direccionSuave = new Vector3(0, 0, -1);
+  let grillaCambiando = false;
   let sobreCubo = false;
   let fuerzaCursor = 0;
   let pendienteX = 0;
@@ -207,6 +231,7 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
     recorte: null as Recorte | null,
     hueco: null as Hueco | null,
     cursor: cursorSuave,
+    direccionCursor: direccionSuave,
     fuerzaCursor: 0,
     profundidad: 1,
   };
@@ -217,6 +242,7 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
     zona = medirZona(lugar);
     texto = opciones.textoEnfoque ? medirTexto(opciones.textoEnfoque) : null;
     escena.encuadrar(canvas.clientWidth, canvas.clientHeight, zona);
+    grilla?.encuadrar(canvas.clientHeight, escena.pixeles);
     pedirCuadro();
   };
 
@@ -299,10 +325,15 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
       mouseX += (objetivoMouseX - mouseX) * suavizado;
       mouseY += (objetivoMouseY - mouseY) * suavizado;
       cursorSuave.lerp(cursorObjetivo, suavizadoCursor);
+      direccionSuave.lerp(direccionObjetivo, suavizadoCursor).normalize();
     }
     const fuerzaObjetivo = sobreCubo && !quieto && !puntero ? 1 : 0;
     fuerzaCursor += (fuerzaObjetivo - fuerzaCursor) * suavizadoCursor;
     if (Math.abs(fuerzaObjetivo - fuerzaCursor) < DIFERENCIA_MINIMA) fuerzaCursor = fuerzaObjetivo;
+    if (grilla) {
+      grilla.atenuar(fuerzaCursor);
+      grillaCambiando = grilla.avanzar(dtMs, pasos);
+    }
 
     cuboMalla.grupo.rotation.set(
       inclinacion + mouseY * MOUSE_Y,
@@ -344,7 +375,10 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
     estadoCubo.profundidad = escena.distanciaCamara;
     cuboMalla.actualizar(estadoCubo);
 
-    nebulosa.actualizar(segundos, abierta, abierta * pasaje, escena.orientacionCamara);
+    // El cursor enciende el interior solo con el cubo armado: abierto ya está a la vista.
+    const interior = suavizar(fuerzaCursor) * (1 - suavizar(abierta));
+    nebulosa.actualizar(segundos, abierta, abierta * pasaje, escena.orientacionCamara, interior);
+    chispas?.actualizar(segundos, interior, escena.escalaPuntos);
     escena.mirarCamara(miniatura.malla);
     miniatura.actualizar(pasaje, escalaMiniatura);
     escena.iluminarNucleo(abierta, fuerzaCursor * cursor.luz);
@@ -362,6 +396,7 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
       conInercia ||
       cambiandoRitmo ||
       reaccionando ||
+      grillaCambiando ||
       miniatura.reproduciendo;
     if (sigue && !document.hidden) cuadro = requestAnimationFrame(dibujarCuadro);
     else anterior = 0;
@@ -384,7 +419,7 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
 
   const tocaCubo = (evento: PointerEvent): boolean => {
     const { x, y, ancho, alto } = enCanvas(evento);
-    return escena.tocaCaja(x, y, ancho, alto, cuboMalla.grupo, cajaCursor, cursorObjetivo);
+    return escena.tocaCaja(x, y, ancho, alto, cuboMalla.grupo, cajaCursor, cursorObjetivo, direccionObjetivo);
   };
 
   const alApretar = (evento: PointerEvent): void => {
@@ -406,19 +441,30 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
       objetivoMouseX = (evento.clientX / window.innerWidth) * 2 - 1;
       objetivoMouseY = (evento.clientY / window.innerHeight) * 2 - 1;
       if (!estaQuieto()) pedirCuadro();
+      if (grilla) {
+        const { x, y } = enCanvas(evento);
+        grilla.apuntar(x, y);
+        grilla.mostrar(!estaQuieto());
+        pedirCuadro();
+      }
 
       const sobreCanvas = !puntero && evento.target === canvas;
       const encima = sobreCanvas && tocaMiniatura(evento);
       if (encima !== sobreMiniatura) {
         sobreMiniatura = encima;
-        canvas.classList.toggle('sobre-enlace', encima);
         pedirCuadro();
       }
       // El cubo armado reacciona al cursor. Al empezar a tocarlo, el punto salta sin suavizar.
       const antes = sobreCubo;
       sobreCubo = sobreCanvas && recorrido.apertura < 1 && tocaCubo(evento);
-      if (sobreCubo && !antes && fuerzaCursor === 0) cursorSuave.copy(cursorObjetivo);
+      if (sobreCubo && !antes && fuerzaCursor === 0) {
+        cursorSuave.copy(cursorObjetivo);
+        direccionSuave.copy(direccionObjetivo);
+      }
       if (sobreCubo !== antes || sobreCubo) pedirCuadro();
+      // La miniatura y el cubo armado son clicables: la mano en lugar de la de arrastrar.
+      const cuboClicable = sobreCubo && accionCubo !== null && recorrido.apertura < ARMADO_HASTA;
+      canvas.classList.toggle('sobre-enlace', encima || cuboClicable);
     }
     if (!puntero || evento.pointerId !== puntero.id) return;
     pendienteX += evento.clientX - puntero.x;
@@ -435,14 +481,24 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
     pedirCuadro();
   };
 
+  /** El cursor salió de la ventana: la grilla se va. */
+  const alSalirDeVentana = (evento: PointerEvent): void => {
+    if (evento.relatedTarget !== null || !grilla) return;
+    grilla.mostrar(false);
+    pedirCuadro();
+  };
+
   const alSoltar = (evento: PointerEvent): void => {
     if (!puntero || evento.pointerId !== puntero.id) return;
     const movido = Math.hypot(evento.clientX - puntero.inicioX, evento.clientY - puntero.inicioY);
     puntero = null;
     pedirCuadro();
-    // Un clic (no un arrastre) sobre la miniatura abre el proyecto.
-    if (evento.type === 'pointerup' && movido < TOLERANCIA_CLIC && tocaMiniatura(evento)) {
+    if (evento.type !== 'pointerup' || movido >= TOLERANCIA_CLIC) return;
+    // Un clic (no un arrastre) sobre la miniatura abre el proyecto; sobre el cubo armado, baja a S02.
+    if (tocaMiniatura(evento)) {
       window.location.assign(opciones.enlace);
+    } else if (accionCubo && recorrido.apertura < ARMADO_HASTA && tocaCubo(evento)) {
+      accionCubo();
     }
   };
 
@@ -476,12 +532,15 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
 
   canvas.addEventListener('pointerdown', alApretar);
   canvas.addEventListener('pointerleave', alSalir);
+  document.addEventListener('pointerout', alSalirDeVentana);
   window.addEventListener('pointermove', alMover);
   window.addEventListener('pointerup', alSoltar);
   window.addEventListener('pointercancel', alSoltar);
   document.addEventListener('visibilitychange', alCambiarVisibilidad);
   canvas.addEventListener('webglcontextlost', alPerderContexto);
-  const dejarDeEscucharMovimiento = alCambiarMovimiento(() => {
+  const dejarDeEscucharMovimiento = alCambiarMovimiento((quieto) => {
+    // Quieto, la grilla se va; al reanudar vuelve con el próximo movimiento del mouse.
+    if (quieto) grilla?.mostrar(false);
     anterior = 0;
     pedirCuadro();
   });
@@ -500,11 +559,15 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
     cargarVideo() {
       miniatura.cargarVideo();
     },
+    alTocarCubo(accion) {
+      accionCubo = accion;
+    },
     soltar() {
       cancelAnimationFrame(cuadro);
       observadorTamano.disconnect();
       canvas.removeEventListener('pointerdown', alApretar);
       canvas.removeEventListener('pointerleave', alSalir);
+      document.removeEventListener('pointerout', alSalirDeVentana);
       window.removeEventListener('pointermove', alMover);
       window.removeEventListener('pointerup', alSoltar);
       window.removeEventListener('pointercancel', alSoltar);
@@ -513,6 +576,8 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
       dejarDeEscucharMovimiento();
       miniatura.soltar();
       nebulosa.soltar();
+      grilla?.soltar();
+      chispas?.soltar();
       cuboMalla.soltar();
       escena.soltar();
     },
