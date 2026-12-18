@@ -5,7 +5,44 @@ import Hero from '../scenes/s01-hero/Hero.astro';
 ---
 
 <Base titulo={sitio.nombre} descripcion={sitio.descripcion}>
+  {/* Un solo canvas fijo para todo el inicio. Solo dibuja el cubo: el texto va en HTML. */}
+  <canvas class="cubo" data-cubo aria-hidden="true"></canvas>
   <main>
     <Hero />
   </main>
 </Base>
+
+<style>
+  .cubo {
+    position: fixed;
+    z-index: 0;
+    top: 0;
+    left: 0;
+    display: block;
+    width: 100%;
+    /* El alto mayor del celular: la barra del navegador no lo redimensiona al hacer scroll. */
+    height: 100lvh;
+    cursor: grab;
+    /* En el celular, el arrastre horizontal gira el cubo y el vertical sigue siendo scroll. */
+    touch-action: pan-y;
+  }
+
+  .cubo:active {
+    cursor: grabbing;
+  }
+
+  :global(html[data-webgl='no']) .cubo {
+    display: none;
+  }
+
+  main {
+    position: relative;
+    z-index: 1;
+  }
+</style>
+
+<script>
+  import { iniciarCuboHero } from '../scenes/s01-hero/cubo-hero';
+
+  iniciarCuboHero();
+</script>

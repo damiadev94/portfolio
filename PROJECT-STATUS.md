@@ -1,13 +1,13 @@
 # Estado: Damian Larocca, portfolio
 
-**Actualizado:** 2026-12-17 · **Etapa:** Gate 0 v2 aplicado. Sigue S01 con el cubo
+**Actualizado:** 2026-12-17 · **Etapa:** S01 con cubo, listo para mirar. Sigue S03
 
 ## Ahora
 
-Dependencias nuevas instaladas, código del hero de puntos borrado. `index.astro` muestra solo el texto de S01 con Funnel Display, Funnel Sans e Instrument Serif. Todavía no tiene cubo. `src/escena/` existe, con los archivos vacíos.
+S01 tiene el cubo en Three.js: respira, gira solo, se arrastra con inercia, entra desde el centro y respeta la pausa y el movimiento reducido. Sin WebGL muestra A02. JS total: 135 KB comprimido (tope: 250).
 
-**Próxima acción:** S01: cubo en Three.js a partir de `prototipos/cubo.html`.
-**Trabado por:** nada.
+**Próxima acción:** S02 (paso, respira más lento) y apertura de S03 con A01 y V01, para completar lo que pide el Gate P.
+**Trabado por:** nada. Falta que Damian mire S01 en su computadora y en un teléfono real.
 
 ## Gates
 
@@ -23,15 +23,15 @@ Dependencias nuevas instaladas, código del hero de puntos borrado. `index.astro
 
 | Escena | Código | Assets | Celular | Versión quieta |
 |---|---|---|---|---|
-| S01 Hero | Texto listo, falta el cubo | A02 pendiente | Falta | Texto sí, cubo falta |
+| S01 Hero | Listo para revisar | A02 lista (`public/a02-cubo.jpg`) | Simulado, falta teléfono real | Sí |
 | S02 Enfoque | Falta (`Enfoque.astro` es del concepto viejo, sin importar y con tokens que ya no existen) | No lleva | Falta | Falta |
 | S03 Proyectos | Falta | A01 y V01 listos | Falta | Falta |
 | S04, S05 y página de Caudal | No empezar antes del Gate P | | | |
 
 ## Probado y sin probar
 
-- **Probado:** el prototipo `prototipos/cubo.html` en un navegador simulado (computadora 1440 × 900 y celular 390 × 844). Sin placa de video real, así que los cuadros por segundo no sirven de referencia.
-- **Sin probar:** el cubo en un teléfono real y en Safari.
+- **Probado en Chrome headless con render por software (SwiftShader):** S01 a 1440 × 900, 1024 × 768 y celular simulado de 390 × 844. También arrastre, pausa con arrastre, movimiento reducido y sin WebGL (`--disable-3d-apis`). Sin errores en consola.
+- **Sin probar:** cuadros por segundo reales (por software da 3 por segundo, no sirve de referencia), la entrada de 1,2 s a velocidad real, el arrastre con el dedo, Safari y un teléfono real.
 
 ## Pendientes de contenido
 
@@ -51,6 +51,9 @@ Dependencias nuevas instaladas, código del hero de puntos borrado. `index.astro
 | 2026-12-17 | Lanzar en español, inglés después | Lo pidió Damian. Astro tiene i18n integrado para sumarlo |
 | 2026-12-17 | Sin agentes ni skills nuevos | Ninguna tarea los justifica todavía |
 | 2026-12-17 | Concepto “Cubo” con cubos instanciados, no partículas | Se ven sólidos con luz y sombra y es una sola llamada de dibujo |
+| 2026-12-17 | Cubo centrado con `camera.setViewOffset` sobre el lugar que marca el HTML | Queda en las columnas 7 a 12 en cualquier ancho, sin deformarse ni tapar el texto |
+| 2026-12-17 | En pausa el arrastre sigue girando el cubo | La pausa frena lo automático, no lo que hace la persona. Solo se dibuja mientras se mueve |
+| 2026-12-17 | A02 exportada del propio cubo con Chrome headless | Mismo cubo, sin herramientas nuevas. En la página los bordes se funden con una máscara de opacidad, como la niebla |
 | 2026-12-17 | Se reabre B1 | Damian vio “Orden” en el navegador: plano y simple. Pide 3D en todo el sitio. B2 y Gate 0 se revisan después |
 
 ## Dependencias
