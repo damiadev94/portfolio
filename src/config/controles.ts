@@ -106,6 +106,19 @@ export const cubo = {
     suavizado: 0.09, // 0,01–1 · por cuadro · 1 = sigue al cursor sin retardo
   },
 
+  orbita: {
+    // Las piezas cerca del puntero giran a su alrededor, cada una a su ritmo y con su eje.
+    // Empieza con el cursor cerca (vibracion.alcance) y al irse desandan el giro. No hay quieto ni en el celular.
+    radio: 1.6, // 0,3–3 · unidades · distancia al eje del cursor hasta la que giran
+    velocidad: 0.9, // 0–3 · rad/s · giro con el cursor encima
+    variacion: 0.6, // 0–1 · cuánto cambia la velocidad entre piezas. 0 = todas igual
+    contrarias: 0.35, // 0–1 · fracción de piezas que giran al revés
+    caos: 0.45, // 0–1 · cuánto se inclina el eje de cada pieza. 0 = todas en el mismo plano
+    oleaje: 0.15, // 0–0,5 · fracción · cuánto se acercan y alejan del eje mientras giran
+    giroPropio: 1.2, // 0–3 · cuánto giran sobre sí mismas, en vueltas por vuelta alrededor
+    retorno: 1.4, // 0,3–4 s · cuánto tardan en desandar el giro al irse el cursor
+  },
+
   carga: {
     // Mantener apretado el cubo armado: se contrae y se carga; al soltar, estalla y vuelve.
     espera: 0.25, // 0,1–1 s · quieto apretado antes de empezar a cargar. Menos = se confunde con un clic

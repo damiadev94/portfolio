@@ -353,6 +353,8 @@ Unidades del archivo: ángulos en grados, tiempos en segundos (como GSAP). El c�
 | `cubo.apertura.miniatura.ocupacion` / `.radio` | 0,95 / 0,2 | Ancho de la miniatura de S03 dentro del lugar del cubo, y esquinas en fracción del alto |
 | `cubo.apertura.miniatura.sombra.opacidad` / `.difuminado` / `.bajada` | 0,6 / 0,22 / 0,04 | Sombra difusa detrás de la miniatura |
 | `cubo.apertura.miniatura.atenuar` / `cubo.apertura.margenMiniatura` | 0,6 / 0,7 | Cuánto baja la luz del núcleo con la miniatura a la vista, y aire entre ella y las piezas |
+| `cubo.orbita.radio` / `.velocidad` / `.variacion` / `.contrarias` | 1,6 / 0,9 rad/s / 0,6 / 0,35 | Giro alrededor del cursor: hasta dónde llega, qué tan rápido, cuánto varía entre piezas y cuántas giran al revés |
+| `cubo.orbita.caos` / `.oleaje` / `.giroPropio` / `.retorno` | 0,45 / 0,15 / 1,2 / 1,4 s | Inclinación del eje de cada pieza, vaivén hacia el eje, giro sobre sí mismas y cuánto tardan en desandar |
 | `cubo.carga.espera` / `.duracion` / `.contraer` | 0,25 s / 1,4 s / 0,22 | Mantener apretado: cuánto esperar, cuánto tarda en cargarse y cuánto se contrae |
 | `cubo.carga.temblor` / `.luz` / `.expandir` / `.pico` / `.vuelta` | 1,6 / 1,5 / 0,55 / 0,18 / 1,6 s | Cargado: temblor y luz extra. Al soltar: cuánto estalla, cuándo llega al máximo y cuánto tarda en volver |
 | `cubo.memoria.velocidad` / `.piezas` / `.distancia` / `.giro` / `.vuelta` | 0,06 / 0,3 / 0,45 / 35° / 4 s | Arrastre fuerte: qué cuenta como fuerte, cuántas piezas quedan corridas, cuánto y cuánto tardan en volver |

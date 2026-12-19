@@ -29,6 +29,7 @@ const {
   cursor,
   vibracion,
   carga: controlesCarga,
+  orbita: controlesOrbita,
   memoria: controlesMemoria,
   estela: controlesEstela,
   enfoque,
@@ -307,6 +308,7 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
   let estallido: { desde: number; fuerza: number } | null = null;
   let pulso = 0;
   let memoria = 0;
+  let orbita = 0;
   // Luz del cursor: dónde está en pantalla, suavizado, y cuánto está encendida.
   let luzX = 0;
   let luzY = 0;
@@ -343,6 +345,8 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
     pulso: 0,
     memoria: 0,
     estela: 0,
+    orbita: 0,
+    fuerzaOrbita: 0,
     profundidad: 1,
   };
   const recorte: Recorte = { eje: esComputadora ? 'x' : 'y', limite: 0, peso: 0 };
@@ -460,6 +464,15 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
       grillaCambiando = grilla.avanzar(dtMs, pasos);
     }
     avanzarCarga(dtMs, quieto);
+    // Órbita: gira mientras el cursor está cerca; al irse, desanda el giro de a poco.
+    if (quieto) {
+      orbita = 0;
+    } else {
+      const segundosCuadro = dtMs / 1000;
+      orbita += segundosCuadro * controlesOrbita.velocidad * cercania;
+      orbita -= orbita * (1 - cercania) * Math.min(1, segundosCuadro / controlesOrbita.retorno);
+      if (Math.abs(orbita) < DIFERENCIA_MINIMA && cercania === 0) orbita = 0;
+    }
     // Arrastre fuerte: las piezas corridas vuelven de a poco. Quieto, vuelven ya.
     memoria = quieto ? 0 : Math.max(0, memoria - dtMs / VUELTA_MEMORIA_MS);
 
@@ -576,6 +589,8 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
     estadoCubo.cercania = cercania + suavizar(carga) * controlesCarga.temblor;
     estadoCubo.pulso = pulso;
     estadoCubo.memoria = memoria;
+    estadoCubo.orbita = orbita;
+    estadoCubo.fuerzaOrbita = cercania;
     estadoCubo.estela = quieto ? 0 : limitar(recorrido.velocidad / controlesEstela.referencia, -1, 1);
     estadoCubo.profundidad = escena.distanciaCamara;
     cuboMalla.actualizar(estadoCubo);

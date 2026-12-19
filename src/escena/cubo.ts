@@ -34,6 +34,7 @@ const {
   vibracion,
   memoria,
   estela,
+  orbita,
   enfoque,
   armado,
 } = controlesCubo;
@@ -142,6 +143,10 @@ export interface EstadoCubo {
   memoria: number;
   /** De −1 a 1: velocidad del scroll. Positiva bajando: las piezas se atrasan hacia abajo. */
   estela: number;
+  /** Radianes girados alrededor del cursor. Crece con el cursor cerca y vuelve a 0 al irse. */
+  orbita: number;
+  /** De 0 a 1: cuánto giran alrededor del cursor. */
+  fuerzaOrbita: number;
   /** Distancia de la cámara al centro del cubo: corrige la perspectiva del hueco y el recorte. */
   profundidad: number;
 }
@@ -164,6 +169,12 @@ export class Cubo {
   private readonly capa: Uint8Array;
   /** Hacia dónde se corre cada pieza después de un arrastre fuerte. Cero en las que no se corren. */
   private readonly desvio: Float32Array;
+  /** Eje propio de cada pieza para girar alrededor del cursor (sin el del rayo) y su ritmo con signo. */
+  private readonly ejeOrbita: Float32Array;
+  private readonly ritmoOrbita: Float32Array;
+  private readonly ejePieza = new Vector3();
+  private readonly lateralGirado = new Vector3();
+  private readonly giroOrbita = new Quaternion();
   private readonly distanciaMaxima: number;
 
   private readonly matriz = new Matrix4();
@@ -223,6 +234,13 @@ export class Cubo {
     this.azar = new Float32Array(this.cantidad);
     this.capa = new Uint8Array(this.cantidad);
     this.desvio = new Float32Array(this.cantidad * 3);
+    this.ejeOrbita = new Float32Array(this.cantidad * 3);
+    this.ritmoOrbita = new Float32Array(this.cantidad);
+    for (let n = 0; n < this.cantidad; n++) {
+      this.ejeOrbita.set([Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1], n * 3);
+      const sentido = Math.random() < orbita.contrarias ? -1 : 1;
+      this.ritmoOrbita[n] = sentido * (1 - orbita.variacion + 2 * orbita.variacion * Math.random());
+    }
 
     const metal = new Color(material.color);
     const acento = new Color(nucleo.color);
@@ -292,6 +310,8 @@ export class Cubo {
     const conCursor = fuerzaCursor > 0.001;
     const temblor = estado.cercania * (1 - suavizar(progresoApertura));
     const conTemblor = temblor > 0.001;
+    const fuerzaOrbita = estado.fuerzaOrbita * (1 - suavizar(progresoApertura));
+    const conOrbita = fuerzaOrbita > 0.001 && estado.orbita !== 0;
     const tiempoTemblor = segundos * VELOCIDAD_VIBRACION;
     const conMemoria = estado.memoria > 0.001;
     const conEstela = Math.abs(estado.estela) > 0.001;
@@ -382,6 +402,32 @@ export class Cubo {
         }
       }
 
+      // Órbita: las piezas cerca del eje del cursor giran a su alrededor. Cada una con su eje,
+      // inclinado al azar respecto del rayo, y su ritmo: caótico pero continuo, sin saltos.
+      let giroPropioOrbita = 0;
+      if (conOrbita) {
+        this.relativo.copy(this.posicion).sub(estado.puntoCercano);
+        const sobreEje = this.relativo.dot(estado.direccionCursor);
+        this.lateral.copy(estado.direccionCursor).multiplyScalar(-sobreEje).add(this.relativo);
+        const aparte = this.lateral.length();
+        if (aparte < orbita.radio) {
+          const peso = fuerzaOrbita * suavizar(1 - aparte / orbita.radio);
+          const base3 = indice * 3;
+          this.ejePieza
+            .set(this.ejeOrbita[base3] ?? 0, this.ejeOrbita[base3 + 1] ?? 0, this.ejeOrbita[base3 + 2] ?? 0)
+            .multiplyScalar(orbita.caos)
+            .add(estado.direccionCursor)
+            .normalize();
+          const angulo = estado.orbita * (this.ritmoOrbita[indice] ?? 1);
+          this.giroOrbita.setFromAxisAngle(this.ejePieza, angulo);
+          // Se acercan y se alejan del eje mientras giran.
+          const oleaje = 1 + orbita.oleaje * Math.sin(angulo * 1.7 + azar * VUELTA);
+          this.lateralGirado.copy(this.lateral).applyQuaternion(this.giroOrbita).multiplyScalar(oleaje);
+          this.posicion.addScaledVector(this.lateralGirado.sub(this.lateral), peso);
+          giroPropioOrbita = angulo * orbita.giroPropio * peso;
+        }
+      }
+
       // Temblor: más fuerte en las piezas del lado del cursor. Dos senos por eje, sin patrón visible.
       let giroTemblorX = 0;
       let giroTemblorY = 0;
@@ -402,7 +448,7 @@ export class Cubo {
       }
 
       let rotacion = this.rotacionNula;
-      const giroPropio = giroCrater + giroMemoria;
+      const giroPropio = giroCrater + giroMemoria + giroPropioOrbita;
       if ((giroPropio !== 0 || conTemblor) && !abierto) {
         this.giro.set(giroPropio + giroTemblorX, giroPropio * 0.7 + giroTemblorY, 0);
         rotacion = this.rotacion.setFromEuler(this.giro);
