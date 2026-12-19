@@ -125,7 +125,7 @@ export const cubo = {
     color: '#36dcc0', // hex · un solo color: el acento
     intensidad: 0.35, // 0–2 · con el cubo armado, se ve entre las piezas
     intensidadTexto: 0.3, // 0–2 · abierta en S02: tenue, porque está detrás del texto
-    intensidadAbierta: 0.9, // 0–2 · abierta en S03, detrás de la miniatura
+    intensidadAbierta: 0.5, // 0–2 · abierta en S03, detrás de la miniatura
     tamano: 4.2, // 1–10 · unidades · cubo armado
     tamanoAbierto: 7.5, // 1–14 · unidades · cubo abierto
     capas: 3, // 1–5 · planos superpuestos. Más = más volumen, más costo
@@ -176,9 +176,16 @@ export const cubo = {
     bordeTexto: 1.2, // 0,3–3 · unidades · franja en la que se achican las piezas que irían hacia el texto
     margenTexto: 0.5, // 0–2 · unidades · las piezas desaparecen antes del borde del lugar del cubo, por la perspectiva
     recorteRapido: 2.5, // 1–5 · qué tan rápido se esconden las piezas del lado del texto al salir del centro
-    margenMiniatura: 0.35, // 0–1,5 · unidades · aire entre la miniatura y las piezas que la rodean
+    margenMiniatura: 0.7, // 0–1,5 · unidades · aire entre la miniatura y las piezas que la rodean
     miniatura: {
-      ancho: 3.2, // unidades · alto sale de 16:9
+      ocupacion: 0.95, // 0,5–1 · parte del ancho del lugar del cubo (columnas 7 a 12). Alto sale de 16:9
+      radio: 0.05, // 0–0,5 · esquinas redondeadas, en fracción del alto. 0 = rectas
+      sombra: {
+        opacidad: 0.6, // 0–1 · sombra difusa detrás
+        difuminado: 0.22, // 0,02–0,5 · fracción del alto · cuánto se abre
+        bajada: 0.04, // 0–0,2 · fracción del alto · cuánto cae hacia abajo
+      },
+      atenuar: 0.6, // 0–1 · cuánto baja la luz del núcleo mientras se ve. 0 = nada, 1 = se apaga
       escalaInicial: 0.35, // 0–1 · tamaño al empezar a abrirse
       escalaCelular: 0.8, // 0,5–1 · en el celular
       apareceDesde: 0.35, // 0–1 · progreso del pasaje a S03 en que empieza a verse

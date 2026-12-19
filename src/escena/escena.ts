@@ -98,6 +98,8 @@ function crearEstudio(): { escena: Scene; soltar(): void } {
 export class Escena {
   private readonly renderer: WebGLRenderer;
   private readonly escena = new Scene();
+  /** Lo que va encima de los efectos: nítido, sin grano, viñeta ni mapeo de tono. */
+  private readonly encima = new Scene();
   private readonly camara = new PerspectiveCamera(camara.fov, 1, camara.near, camara.far);
   private readonly soltables: { dispose(): void }[] = [];
   private readonly luzNucleo: PointLight;
@@ -199,6 +201,11 @@ export class Escena {
 
   agregar(objeto: Object3D): void {
     this.escena.add(objeto);
+  }
+
+  /** Se dibuja después de los efectos y encima de todo. */
+  agregarEncima(objeto: Object3D): void {
+    this.encima.add(objeto);
   }
 
   /** Ajusta el tamaño del canvas y la distancia para que el cubo entre en la zona. */
@@ -311,9 +318,18 @@ export class Escena {
   }
 
   /** Si el punto de la pantalla, en píxeles CSS del canvas, cae sobre el objeto. */
-  toca(x: number, y: number, ancho: number, alto: number, objeto: Object3D): boolean {
+  toca(
+    x: number,
+    y: number,
+    ancho: number,
+    alto: number,
+    objeto: Object3D,
+    filtro?: (u: number, v: number) => boolean,
+  ): boolean {
     this.apuntar(x, y, ancho, alto);
-    return this.rayo.intersectObject(objeto, false).length > 0;
+    const impacto = this.rayo.intersectObject(objeto, false)[0];
+    if (!impacto) return false;
+    return !filtro || !impacto.uv || filtro(impacto.uv.x, impacto.uv.y);
   }
 
   /**
@@ -360,6 +376,9 @@ export class Escena {
 
   dibujar(segundos: number): void {
     this.post.dibujar(segundos);
+    this.renderer.autoClear = false;
+    this.renderer.render(this.encima, this.camara);
+    this.renderer.autoClear = true;
   }
 
   soltar(): void {

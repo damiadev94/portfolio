@@ -5,23 +5,79 @@
  */
 import {
   Mesh,
-  MeshBasicMaterial,
   PlaneGeometry,
+  ShaderMaterial,
   SRGBColorSpace,
   TextureLoader,
+  Vector2,
   VideoTexture,
   type Texture,
 } from 'three';
 import { cubo } from '../config/controles';
 
 const { miniatura } = cubo.apertura;
-const PROPORCION = 9 / 16;
+const { sombra } = miniatura;
+/** Ancho sobre alto de A01 y V01. */
+const ANCHO_RELATIVO = 16 / 9;
+/** Aire alrededor de la imagen para la sombra, en fracción del alto. */
+const RELLENO = sombra.difuminado + sombra.bajada;
+/** Plano completo, imagen más sombra, con el alto de la imagen como unidad. */
+const PLANO = new Vector2(ANCHO_RELATIVO + RELLENO * 2, 1 + RELLENO * 2);
+const MITAD_IMAGEN = new Vector2(ANCHO_RELATIVO / 2, 0.5);
+const RADIO = Math.min(miniatura.radio, 0.5);
+
+/** Distancia con signo a un rectángulo redondeado: negativa adentro. */
+function distanciaRectangulo(x: number, y: number): number {
+  const dx = Math.abs(x) - MITAD_IMAGEN.x + RADIO;
+  const dy = Math.abs(y) - MITAD_IMAGEN.y + RADIO;
+  return Math.hypot(Math.max(dx, 0), Math.max(dy, 0)) + Math.min(Math.max(dx, dy), 0) - RADIO;
+}
+
+const sombreadoVertices = /* glsl */ `
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+
+const sombreadoPixeles = /* glsl */ `
+  uniform sampler2D map;
+  uniform float uOpacidad;
+  uniform vec2 uPlano;
+  uniform vec2 uMitad;
+  uniform float uRadio;
+  uniform float uSombra;
+  uniform float uDifuminado;
+  uniform float uBajada;
+  varying vec2 vUv;
+
+  float rectangulo(vec2 p) {
+    vec2 d = abs(p) - uMitad + uRadio;
+    return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - uRadio;
+  }
+
+  void main() {
+    vec2 q = (vUv - 0.5) * uPlano;
+    float d = rectangulo(q);
+    float borde = fwidth(d);
+    float imagen = 1.0 - smoothstep(-borde, borde, d);
+    // Sombra: el mismo rectángulo, corrido hacia abajo y difuminado hacia afuera.
+    float ds = rectangulo(q + vec2(0.0, uBajada));
+    float sombra = uSombra * (1.0 - smoothstep(-uDifuminado * 0.3, uDifuminado, ds));
+    vec4 color = texture2D(map, q / (uMitad * 2.0) + 0.5);
+    float alfa = imagen + sombra * (1.0 - imagen);
+    // La sombra es negra: solo la imagen aporta color.
+    gl_FragColor = vec4(color.rgb * imagen / max(alfa, 1e-4), alfa * uOpacidad);
+    #include <colorspace_fragment>
+  }
+`;
 
 export class Miniatura {
   readonly malla: Mesh;
 
   private readonly geometria: PlaneGeometry;
-  private readonly material: MeshBasicMaterial;
+  private readonly material: ShaderMaterial;
   private readonly imagen: Texture;
   private video: HTMLVideoElement | null = null;
   private texturaVideo: VideoTexture | null = null;
@@ -33,38 +89,59 @@ export class Miniatura {
     });
     this.imagen.colorSpace = SRGBColorSpace;
 
-    this.geometria = new PlaneGeometry(miniatura.ancho, miniatura.ancho * PROPORCION);
-    // Siempre adelante de las piezas, sin niebla: es lo que hay que ver.
-    this.material = new MeshBasicMaterial({
-      map: this.imagen,
+    this.geometria = new PlaneGeometry(PLANO.x, PLANO.y);
+    // Siempre adelante de las piezas, sin niebla ni mapeo de tono: es lo que hay que ver.
+    // Esquinas redondeadas y sombra difusa en el mismo plano.
+    this.material = new ShaderMaterial({
+      uniforms: {
+        map: { value: this.imagen },
+        uOpacidad: { value: 0 },
+        uPlano: { value: PLANO },
+        uMitad: { value: MITAD_IMAGEN },
+        uRadio: { value: RADIO },
+        uSombra: { value: sombra.opacidad },
+        uDifuminado: { value: sombra.difuminado },
+        uBajada: { value: sombra.bajada },
+      },
+      vertexShader: sombreadoVertices,
+      fragmentShader: sombreadoPixeles,
       transparent: true,
-      opacity: 0,
-      fog: false,
       depthTest: false,
       depthWrite: false,
+      toneMapped: false,
     });
     this.malla = new Mesh(this.geometria, this.material);
     this.malla.renderOrder = 10;
   }
 
+  private get opacidad(): number {
+    return (this.material.uniforms['uOpacidad']?.value as number | undefined) ?? 0;
+  }
+
+  /** Si un punto del plano, en sus coordenadas de textura, cae sobre la imagen y no sobre la sombra. */
+  contiene(u: number, v: number): boolean {
+    return distanciaRectangulo((u - 0.5) * PLANO.x, (v - 0.5) * PLANO.y) <= 0;
+  }
+
   /**
    * @param progreso de 0 a 1: el pasaje de S02 a S03, ya suavizado.
-   * @param escalaBase 1 en computadora, `escalaCelular` en el celular.
+   * @param alto alto de la imagen terminada, en unidades de escena.
    */
-  actualizar(progreso: number, escalaBase: number): void {
+  actualizar(progreso: number, alto: number): void {
     const lineal = Math.max(0, (progreso - miniatura.apareceDesde) / (1 - miniatura.apareceDesde));
     // Aparece y termina de aparecer de a poco (smoothstep), sin corte al empezar.
     const visible = lineal * lineal * (3 - 2 * lineal);
     // Siempre se dibuja, aunque sea transparente: así el material se compila al cargar
     // y no en medio del scroll.
-    this.material.opacity = visible;
-    const escala = (miniatura.escalaInicial + (1 - miniatura.escalaInicial) * progreso) * escalaBase;
+    const opacidad = this.material.uniforms['uOpacidad'];
+    if (opacidad) opacidad.value = visible;
+    const escala = (miniatura.escalaInicial + (1 - miniatura.escalaInicial) * progreso) * alto;
     this.malla.scale.setScalar(escala);
   }
 
   /** Opaca lo suficiente como para hacerle clic. */
   get activa(): boolean {
-    return this.material.opacity > 0.5;
+    return this.opacidad > 0.5;
   }
 
   /** Crea el video recién al acercarse a S03. Llamarlo de nuevo no hace nada. */
@@ -82,7 +159,8 @@ export class Miniatura {
       () => {
         if (!this.texturaVideo) return;
         // Mismo tipo de textura que A01: no recompila el material.
-        this.material.map = this.texturaVideo;
+        const mapa = this.material.uniforms['map'];
+        if (mapa) mapa.value = this.texturaVideo;
         this.alCargar();
       },
       { once: true },

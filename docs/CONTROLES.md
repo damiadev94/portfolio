@@ -350,6 +350,9 @@ Unidades del archivo: ángulos en grados, tiempos en segundos (como GSAP). El c�
 | `cubo.enfoque.distanciaCamara` | 1 | Tamaño del cubo abierto en S02 (menos = más grande) |
 | `cubo.cursor.radio` / `.profundidad` / `.firme` / `.cono` | 1,4 / 1,8 / 0,65 / 0,3 | Forma del cráter: ancho, hasta dónde llega, cuánto está abierto del todo y cuánto se angosta |
 | `cubo.cursor.empuje` / `.salida` / `.achicar` / `.giro` | 1 / 0,45 / 0,85 / 110° | Cuánto se corren a los costados y hacia la cámara, se achican y giran las piezas del cráter |
+| `cubo.apertura.miniatura.ocupacion` / `.radio` | 0,95 / 0,2 | Ancho de la miniatura de S03 dentro del lugar del cubo, y esquinas en fracción del alto |
+| `cubo.apertura.miniatura.sombra.opacidad` / `.difuminado` / `.bajada` | 0,6 / 0,22 / 0,04 | Sombra difusa detrás de la miniatura |
+| `cubo.apertura.miniatura.atenuar` / `cubo.apertura.margenMiniatura` | 0,6 / 0,7 | Cuánto baja la luz del núcleo con la miniatura a la vista, y aire entre ella y las piezas |
 | `cubo.cursor.margen` | 0,9 | Distancia al borde, en unidades, a la que el cráter empieza a abrirse |
 | `cubo.vibracion.alcance` / `.amplitud` / `.giro` | 3 / 0,03 / 4° | Temblor de las piezas al acercarse el cursor: desde dónde empieza, cuánto se corren y giran |
 | `cubo.vibracion.frecuencia` / `.lejos` / `.suavizado` | 11 / 0,35 / 0,08 | Temblores por segundo, cuánto tiemblan las del lado opuesto, qué tan rápido sube y baja |

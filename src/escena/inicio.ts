@@ -195,7 +195,7 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
     nebulosa = new Nebulosa();
     escena.agregar(cuboMalla.grupo);
     escena.agregar(nebulosa.grupo);
-    escena.agregar(miniatura.malla);
+    escena.agregarEncima(miniatura.malla);
     if (conCursor) {
       grilla = new Grilla();
       chispas = new Chispas();
@@ -207,6 +207,8 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
     return null;
   }
   const escalaMiniatura = esComputadora ? 1 : apertura.miniatura.escalaCelular;
+  /** Ancho de la miniatura terminada, en unidades de escena. Sale del lugar del cubo. */
+  let anchoMiniatura = 1;
   const mitadCaja = (piezas.lado / 2) * MARGEN_CAJA_CURSOR;
   // El clic usa el cubo; el cráter, una caja más grande: empieza a abrirse antes de llegar.
   const cajaClic = new Box3(
@@ -333,10 +335,12 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
       textoMitadAncho = (texto.ancho / 2 + margen) * escala;
       textoMitadAlto = (texto.alto / 2 + margen) * escala;
     }
-    // Miniatura de S03: en el centro del cubo.
-    const miniaturaMitadAncho = (apertura.miniatura.ancho / 2) * escalaMiniatura + apertura.margenMiniatura;
-    const miniaturaMitadAlto =
-      (apertura.miniatura.ancho / 2) * PROPORCION_MINIATURA * escalaMiniatura + apertura.margenMiniatura;
+    // Miniatura de S03: en el centro del cubo, del ancho del lugar del cubo.
+    const { ocupacion } = apertura.miniatura;
+    const anchoPixeles = Math.min(zona.ancho * ocupacion, (zona.alto * ocupacion) / PROPORCION_MINIATURA);
+    anchoMiniatura = anchoPixeles * escala * escalaMiniatura;
+    const miniaturaMitadAncho = anchoMiniatura / 2 + apertura.margenMiniatura;
+    const miniaturaMitadAlto = (anchoMiniatura / 2) * PROPORCION_MINIATURA + apertura.margenMiniatura;
 
     const t = texto ? recorrido.pasaje : 1;
     hueco.x = interpolar(textoX, 0, t);
@@ -458,10 +462,12 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
     nebulosa.actualizar(segundos, abierta, abierta * conMiniatura, escena.orientacionCamara, extraNebulosa);
     chispas?.actualizar(segundos, interior, escena.escalaPuntos);
     escena.mirarCamara(miniatura.malla);
-    miniatura.actualizar(conMiniatura, escalaMiniatura);
+    miniatura.actualizar(conMiniatura, anchoMiniatura * PROPORCION_MINIATURA);
     escena.iluminarNucleo(
       abierta,
-      fuerzaCursor * cursor.luz + recorrido.contacto * nucleo.luz.extraContacto,
+      fuerzaCursor * cursor.luz +
+        recorrido.contacto * nucleo.luz.extraContacto -
+        apertura.miniatura.atenuar * conMiniatura,
     );
     actualizarVideo(quieto, conMiniatura);
     // Quieto, el grano no cambia entre cuadros.
@@ -499,7 +505,7 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
   const tocaMiniatura = (evento: PointerEvent): boolean => {
     if (!miniatura.activa) return false;
     const { x, y, ancho, alto } = enCanvas(evento);
-    return escena.toca(x, y, ancho, alto, miniatura.malla);
+    return escena.toca(x, y, ancho, alto, miniatura.malla, (u, v) => miniatura.contiene(u, v));
   };
 
   /** Con la caja del cursor, guarda dónde entra el rayo y hacia dónde va. */
