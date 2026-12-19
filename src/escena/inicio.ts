@@ -16,7 +16,7 @@ import { Miniatura } from './miniatura';
 import { Nebulosa } from './nebulosa';
 import { Grilla } from './grilla';
 import { Chispas } from './chispas';
-import { cubo } from '../config/controles';
+import { cubo, escena as controlesEscena } from '../config/controles';
 import { Escena, type Zona } from './escena';
 import { alCambiarMovimiento, esFundido, estaQuieto } from '../lib/movimiento';
 
@@ -28,10 +28,15 @@ const {
   apertura,
   cursor,
   vibracion,
+  carga: controlesCarga,
+  memoria: controlesMemoria,
+  estela: controlesEstela,
   enfoque,
   nucleo,
   nebulosa: controlesNebulosa,
 } = cubo;
+const { planos, camara: controlesCamara } = controlesEscena;
+const luzCursor = controlesEscena.luz.cursor;
 /** Mismo corte que la grilla de 12 columnas en tokens.css. */
 const CONSULTA_COMPUTADORA = '(min-width: 1024px)';
 const CONSULTA_CURSOR = '(hover: hover) and (pointer: fine)';
@@ -58,7 +63,18 @@ const GIRO_SOLO = ((arrastre.giroSolo * RADIANES) / 1000) * MS_POR_CUADRO;
 const SENSIBILIDAD = arrastre.sensibilidad * RADIANES;
 const MOUSE_X = arrastre.mouse.x * RADIANES;
 const MOUSE_Y = arrastre.mouse.y * RADIANES;
+const GIRO_TELEFONO_X = arrastre.giroscopio.x * RADIANES;
+const GIRO_TELEFONO_Y = arrastre.giroscopio.y * RADIANES;
 const DURACION_ENTRADA_MS = entrada.duration * 1000;
+const ESPERA_CARGA_MS = controlesCarga.espera * 1000;
+const DURACION_CARGA_MS = controlesCarga.duracion * 1000;
+const VUELTA_CARGA_MS = controlesCarga.vuelta * 1000;
+const VUELTA_MEMORIA_MS = controlesMemoria.vuelta * 1000;
+const FUNDIDO_LUZ_MS = luzCursor.fundido * 1000;
+/** Cuánto se corre el centro del giroscopio hacia la posición actual, por lectura: el teléfono se recentra solo. */
+const RECENTRAR_GIROSCOPIO = 0.002;
+/** Debajo de esta carga, soltar es un clic y no un estallido. */
+const CARGA_MINIMA = 0.02;
 const CAMBIO_RITMO_MS = respiracion.cambioRitmo * 1000;
 
 export interface OpcionesInicio {
@@ -90,6 +106,13 @@ export interface Recorrido {
   contacto: number;
   /** Píxeles que el texto de S02 está corrido de su lugar fijo (positivo, más abajo). */
   desplazamiento: number;
+  /** Velocidad del scroll suavizado, en pantallas por segundo. Positiva bajando. */
+  velocidad: number;
+}
+
+/** iOS pide permiso para leer la inclinación del teléfono. */
+interface OrientacionConPermiso {
+  requestPermission?: () => Promise<'granted' | 'denied'>;
 }
 
 export interface CuboInicio {
@@ -159,6 +182,9 @@ function crearContador(): ((ahora: number) => void) | null {
 const suavizar = (valor: number): number => valor * valor * (3 - 2 * valor);
 
 const interpolar = (desde: number, hasta: number, t: number): number => desde + (hasta - desde) * t;
+
+const limitar = (valor: number, minimo: number, maximo: number): number =>
+  Math.min(maximo, Math.max(minimo, valor));
 
 /** Devuelve null si no hay WebGL: la página queda con A02 y A01 en HTML. */
 export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
@@ -234,6 +260,7 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
     deja: 0,
     contacto: 0,
     desplazamiento: 0,
+    velocidad: 0,
   };
   // Lugar del cubo en cada escena. S04 y S05 marcan el suyo: en el celular el texto es más alto
   // y el cubo tiene que achicarse para no taparlo. En computadora coinciden con el de S01.
@@ -274,6 +301,27 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
   let cercaniaObjetivo = 0;
   let cercania = 0;
   const puntoCercano = new Vector3();
+  // Mantener apretado: momento en que se apretó sobre el cubo (−1 sin apretar) y la carga.
+  let apretadoDesde = -1;
+  let carga = 0;
+  let estallido: { desde: number; fuerza: number } | null = null;
+  let pulso = 0;
+  let memoria = 0;
+  // Luz del cursor: dónde está en pantalla, suavizado, y cuánto está encendida.
+  let luzX = 0;
+  let luzY = 0;
+  let luzObjetivoX = 0;
+  let luzObjetivoY = 0;
+  let mouseEnVentana = false;
+  let luzFuerza = 0;
+  // Inclinación del teléfono.
+  let telefonoX = 0;
+  let telefonoY = 0;
+  let telefonoObjetivoX = 0;
+  let telefonoObjetivoY = 0;
+  let centroTelefono: { beta: number; gamma: number } | null = null;
+  let giroscopioPedido = false;
+  let explorandoMiniatura = false;
   let pendienteX = 0;
   let pendienteY = 0;
   let cuadro = 0;
@@ -292,6 +340,9 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
     fuerzaCursor: 0,
     cercania: 0,
     puntoCercano,
+    pulso: 0,
+    memoria: 0,
+    estela: 0,
     profundidad: 1,
   };
   const recorte: Recorte = { eje: esComputadora ? 'x' : 'y', limite: 0, peso: 0 };
@@ -408,11 +459,81 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
       grilla.atenuar(fuerzaCursor);
       grillaCambiando = grilla.avanzar(dtMs, pasos);
     }
+    avanzarCarga(dtMs, quieto);
+    // Arrastre fuerte: las piezas corridas vuelven de a poco. Quieto, vuelven ya.
+    memoria = quieto ? 0 : Math.max(0, memoria - dtMs / VUELTA_MEMORIA_MS);
+
+    // Luz del cursor: sigue al cursor y se enciende o apaga de a poco.
+    const luzMeta = conCursor && mouseEnVentana && !quieto ? 1 : 0;
+    const pasoLuz = dtMs / FUNDIDO_LUZ_MS;
+    luzFuerza = luzMeta > luzFuerza ? Math.min(luzMeta, luzFuerza + pasoLuz) : Math.max(luzMeta, luzFuerza - pasoLuz);
+    const seguirLuz = Math.min(1, luzCursor.seguimiento * pasos);
+    luzX += (luzObjetivoX - luzX) * seguirLuz;
+    luzY += (luzObjetivoY - luzY) * seguirLuz;
+
+    if (!quieto) {
+      const seguirTelefono = Math.min(1, arrastre.giroscopio.suavizado * pasos);
+      telefonoX += (telefonoObjetivoX - telefonoX) * seguirTelefono;
+      telefonoY += (telefonoObjetivoY - telefonoY) * seguirTelefono;
+    }
 
     cuboMalla.grupo.rotation.set(
-      inclinacion + mouseY * MOUSE_Y,
-      rotacion + mouseX * MOUSE_X,
+      inclinacion + mouseY * MOUSE_Y + telefonoY * GIRO_TELEFONO_Y,
+      rotacion + mouseX * MOUSE_X + telefonoX * GIRO_TELEFONO_X,
       0,
+    );
+  };
+
+  /**
+   * Mantener apretado el cubo: después de `espera`, se carga. Al soltar estalla: primero se
+   * separa rápido y después vuelve, sin rebote. `pulso` es lo que se suma a la distancia al centro.
+   */
+  const avanzarCarga = (dtMs: number, quieto: boolean): void => {
+    const ahora = performance.now();
+    if (apretadoDesde >= 0 && !quieto) {
+      carga = limitar((ahora - apretadoDesde - ESPERA_CARGA_MS) / DURACION_CARGA_MS, 0, 1);
+    } else if (carga > 0) {
+      // Se dejó de cargar sin estallar (arrastre o pausa): se descarga de a poco.
+      carga = Math.max(0, carga - dtMs / DURACION_CARGA_MS);
+    }
+    if (estallido && !quieto) {
+      const t = (ahora - estallido.desde) / VUELTA_CARGA_MS;
+      if (t >= 1) {
+        estallido = null;
+        pulso = 0;
+      } else {
+        const sale = suavizar(Math.min(1, t / controlesCarga.pico));
+        const vuelve = suavizar(limitar((t - controlesCarga.pico) / (1 - controlesCarga.pico), 0, 1));
+        pulso =
+          estallido.fuerza * (-controlesCarga.contraer * (1 - sale) + controlesCarga.expandir * sale * (1 - vuelve));
+      }
+    } else {
+      estallido = null;
+      pulso = -controlesCarga.contraer * suavizar(carga);
+    }
+  };
+
+  /** Suelta la carga: si alcanzó a cargarse, estalla. Devuelve si estalló (entonces no es un clic). */
+  const soltarCarga = (): boolean => {
+    const habiaCarga = apretadoDesde >= 0 && carga > CARGA_MINIMA;
+    apretadoDesde = -1;
+    if (!habiaCarga) return false;
+    estallido = { desde: performance.now(), fuerza: suavizar(carga) };
+    carga = 0;
+    return true;
+  };
+
+  /** Plano de la cámara: el de siempre, el de S04 al irse S03 y el de S05 al llegar. */
+  const ubicarPlano = (fundido: boolean): void => {
+    if (fundido) {
+      escena.fijarPlano(controlesCamara.elevacion, 1);
+      return;
+    }
+    const elevacionProceso = interpolar(controlesCamara.elevacion, planos.proceso.elevacion, recorrido.deja);
+    const distanciaProceso = interpolar(1, planos.proceso.distancia, recorrido.deja);
+    escena.fijarPlano(
+      interpolar(elevacionProceso, planos.contacto.elevacion, recorrido.contacto),
+      interpolar(distanciaProceso, planos.contacto.distancia, recorrido.contacto),
     );
   };
 
@@ -423,9 +544,9 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
   };
 
   const actualizarVideo = (quieto: boolean, pasaje: number): void => {
-    // Con cursor, V01 avanza mientras está encima. Con el dedo no hay "encima": corre solo.
+    // V01 corre solo; con el cursor encima, lo maneja el cursor (miniatura.explorar).
     const abierta = pasaje > apertura.miniatura.videoDesde;
-    miniatura.reproducir(abierta && !quieto && (sobreMiniatura || !conCursor));
+    miniatura.reproducir(abierta && !quieto);
   };
 
   const dibujarCuadro = (ahora: number): void => {
@@ -443,6 +564,7 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
 
     avanzar(dtMs, quieto);
     escena.fijarZona(ubicarZona());
+    ubicarPlano(fundido);
     escena.centrar(fundido ? 0 : recorrido.centrado);
     ubicarEnPantalla(abierta);
     estadoCubo.segundos = segundos;
@@ -451,7 +573,10 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
     estadoCubo.aperturaPiezas = fundido ? 0 : recorrido.aperturaPiezas;
     estadoCubo.armado = recorrido.armado;
     estadoCubo.fuerzaCursor = fuerzaCursor;
-    estadoCubo.cercania = cercania;
+    estadoCubo.cercania = cercania + suavizar(carga) * controlesCarga.temblor;
+    estadoCubo.pulso = pulso;
+    estadoCubo.memoria = memoria;
+    estadoCubo.estela = quieto ? 0 : limitar(recorrido.velocidad / controlesEstela.referencia, -1, 1);
     estadoCubo.profundidad = escena.distanciaCamara;
     cuboMalla.actualizar(estadoCubo);
 
@@ -466,9 +591,11 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
     escena.iluminarNucleo(
       abierta,
       fuerzaCursor * cursor.luz +
+        suavizar(carga) * controlesCarga.luz +
         recorrido.contacto * nucleo.luz.extraContacto -
         apertura.miniatura.atenuar * conMiniatura,
     );
+    escena.iluminarCursor(luzX, luzY, canvas.clientWidth, canvas.clientHeight, suavizar(luzFuerza));
     actualizarVideo(quieto, conMiniatura);
     // Quieto, el grano no cambia entre cuadros.
     escena.dibujar(quieto ? 0 : segundos);
@@ -477,7 +604,11 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
       Math.abs(velocidadRotacion) > VELOCIDAD_MINIMA ||
       Math.abs(velocidadInclinacion) > VELOCIDAD_MINIMA;
     const cambiandoRitmo = Math.abs(ritmoObjetivo - ritmo) > DIFERENCIA_MINIMA;
-    const reaccionando = fuerzaCursor > 0 && fuerzaCursor < 1;
+    const reaccionando =
+      (fuerzaCursor > 0 && fuerzaCursor < 1) ||
+      (luzFuerza > 0 && luzFuerza < 1) ||
+      carga > 0 ||
+      estallido !== null;
     const sigue =
       !quieto ||
       puntero !== null ||
@@ -502,10 +633,69 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
     return { x: evento.clientX - rect.left, y: evento.clientY - rect.top, ancho: rect.width, alto: rect.height };
   };
 
+  /** Coordenada horizontal de textura del último punto tocado de la miniatura. */
+  let uMiniatura = 0.5;
   const tocaMiniatura = (evento: PointerEvent): boolean => {
     if (!miniatura.activa) return false;
     const { x, y, ancho, alto } = enCanvas(evento);
-    return escena.toca(x, y, ancho, alto, miniatura.malla, (u, v) => miniatura.contiene(u, v));
+    return escena.toca(x, y, ancho, alto, miniatura.malla, (u, v) => {
+      uMiniatura = u;
+      return miniatura.contiene(u, v);
+    });
+  };
+
+  /**
+   * Abre el proyecto. Deja una copia de A01 en HTML justo donde está la miniatura: con la
+   * transición entre páginas del navegador, crece hasta el lugar que ocupa en la página nueva.
+   */
+  const irAlProyecto = (): void => {
+    const escala = escena.unidadesPorPixel;
+    const alto = miniatura.altoActual / escala;
+    const ancho = alto / PROPORCION_MINIATURA;
+    const copia = document.createElement('img');
+    copia.src = opciones.imagen;
+    copia.alt = '';
+    copia.className = 'transicion-proyecto';
+    copia.style.cssText = `left:${escena.centroCuboX - ancho / 2}px;top:${escena.centroCuboY - alto / 2}px;width:${ancho}px;height:${alto}px;border-radius:${miniatura.radio * alto}px`;
+    document.body.append(copia);
+    // Al volver con Atrás la página puede venir de la caché, con la copia todavía puesta.
+    window.addEventListener('pageshow', () => copia.remove(), { once: true });
+    window.location.assign(opciones.enlace);
+  };
+
+  /** Estado para el cursor propio (lib/cursor.ts): qué hay debajo del puntero en el canvas. */
+  const marcarCursor = (valor: string): void => {
+    if (canvas.dataset.cursor !== valor) canvas.dataset.cursor = valor;
+  };
+
+  /** Lee la inclinación del teléfono. El primer valor es el centro; después se recentra de a poco. */
+  const alInclinar = (evento: DeviceOrientationEvent): void => {
+    const { beta, gamma } = evento;
+    if (beta === null || gamma === null) return;
+    centroTelefono ??= { beta, gamma };
+    centroTelefono.beta += (beta - centroTelefono.beta) * RECENTRAR_GIROSCOPIO;
+    centroTelefono.gamma += (gamma - centroTelefono.gamma) * RECENTRAR_GIROSCOPIO;
+    const { rango } = arrastre.giroscopio;
+    telefonoObjetivoX = limitar((gamma - centroTelefono.gamma) / rango, -1, 1);
+    telefonoObjetivoY = limitar((beta - centroTelefono.beta) / rango, -1, 1);
+    if (!estaQuieto()) pedirCuadro();
+  };
+
+  /** En iPhone el permiso se pide con un toque; en Android alcanza con escuchar. */
+  const pedirGiroscopio = (): void => {
+    if (giroscopioPedido || conCursor || !('DeviceOrientationEvent' in window)) return;
+    giroscopioPedido = true;
+    const constructor = DeviceOrientationEvent as unknown as OrientacionConPermiso;
+    if (typeof constructor.requestPermission !== 'function') {
+      window.addEventListener('deviceorientation', alInclinar);
+      return;
+    }
+    constructor.requestPermission().then(
+      (respuesta) => {
+        if (respuesta === 'granted') window.addEventListener('deviceorientation', alInclinar);
+      },
+      (error: unknown) => console.warn('No se pudo pedir permiso para la inclinación del teléfono', error),
+    );
   };
 
   /** Con la caja del cursor, guarda dónde entra el rayo y hacia dónde va. */
@@ -536,11 +726,24 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
       esTactil: evento.pointerType === 'touch',
     };
     canvas.setPointerCapture(evento.pointerId);
+    // Apretar el cubo armado empieza a cargarlo, si no se mueve.
+    if (!estaQuieto() && recorrido.apertura < ARMADO_HASTA && tocaCubo(evento, cajaClic)) {
+      apretadoDesde = performance.now();
+    }
     pedirCuadro();
   };
 
   const alMover = (evento: PointerEvent): void => {
     if (evento.pointerType === 'mouse') {
+      const punto = enCanvas(evento);
+      luzObjetivoX = punto.x;
+      luzObjetivoY = punto.y;
+      if (!mouseEnVentana) {
+        // Al entrar, la luz aparece donde está el cursor, sin viajar desde el borde.
+        mouseEnVentana = true;
+        luzX = punto.x;
+        luzY = punto.y;
+      }
       objetivoMouseX = (evento.clientX / window.innerWidth) * 2 - 1;
       objetivoMouseY = (evento.clientY / window.innerHeight) * 2 - 1;
       if (!estaQuieto()) pedirCuadro();
@@ -557,6 +760,15 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
         sobreMiniatura = encima;
         pedirCuadro();
       }
+      // Sobre la miniatura, el cursor recorre V01.
+      if (encima) {
+        miniatura.explorar(uMiniatura);
+        explorandoMiniatura = true;
+        pedirCuadro();
+      } else if (explorandoMiniatura) {
+        miniatura.explorar(null);
+        explorandoMiniatura = false;
+      }
       // El cubo armado reacciona al cursor. Al empezar a tocarlo, el punto salta sin suavizar.
       const antes = sobreCubo;
       sobreCubo = sobreCanvas && recorrido.apertura < 1 && tocaCubo(evento);
@@ -569,8 +781,16 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
       // La miniatura y el cubo armado son clicables: la mano en lugar de la de arrastrar.
       const cuboClicable = sobreCubo && accionCubo !== null && enS01() && tocaCubo(evento, cajaClic);
       canvas.classList.toggle('sobre-enlace', encima || cuboClicable);
+      marcarCursor(encima ? 'ver' : cuboClicable ? 'enlace' : sobreCubo ? 'arrastre' : '');
     }
     if (!puntero || evento.pointerId !== puntero.id) return;
+    // Moverse mientras está apretado es arrastrar: no carga.
+    if (
+      apretadoDesde >= 0 &&
+      Math.hypot(evento.clientX - puntero.inicioX, evento.clientY - puntero.inicioY) >= TOLERANCIA_CLIC
+    ) {
+      apretadoDesde = -1;
+    }
     pendienteX += evento.clientX - puntero.x;
     // Con el dedo solo cuenta lo horizontal: lo vertical es scroll.
     if (!puntero.esTactil) pendienteY += evento.clientY - puntero.y;
@@ -588,20 +808,33 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
 
   /** El cursor salió de la ventana: la grilla se va. */
   const alSalirDeVentana = (evento: PointerEvent): void => {
-    if (evento.relatedTarget !== null || !grilla) return;
-    grilla.mostrar(false);
+    if (evento.relatedTarget !== null) return;
+    mouseEnVentana = false;
+    if (explorandoMiniatura) {
+      miniatura.explorar(null);
+      explorandoMiniatura = false;
+    }
+    grilla?.mostrar(false);
     pedirCuadro();
   };
 
   const alSoltar = (evento: PointerEvent): void => {
     if (!puntero || evento.pointerId !== puntero.id) return;
     const movido = Math.hypot(evento.clientX - puntero.inicioX, evento.clientY - puntero.inicioY);
+    const esTactil = puntero.esTactil;
     puntero = null;
     pedirCuadro();
-    if (evento.type !== 'pointerup' || movido >= TOLERANCIA_CLIC) return;
+    const estallo = soltarCarga();
+    // Un giro fuerte al soltar deja piezas corridas.
+    if (movido >= TOLERANCIA_CLIC && !estaQuieto()) {
+      const giro = Math.hypot(velocidadRotacion, velocidadInclinacion);
+      memoria = Math.max(memoria, limitar(giro / controlesMemoria.velocidad, 0, 1));
+    }
+    if (esTactil) pedirGiroscopio();
+    if (evento.type !== 'pointerup' || movido >= TOLERANCIA_CLIC || estallo) return;
     // Un clic (no un arrastre) sobre la miniatura abre el proyecto; sobre el cubo armado, baja a S02.
     if (tocaMiniatura(evento)) {
-      window.location.assign(opciones.enlace);
+      irAlProyecto();
     } else if (accionCubo && enS01() && tocaCubo(evento, cajaClic)) {
       accionCubo();
     }
@@ -678,6 +911,7 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
       window.removeEventListener('pointermove', alMover);
       window.removeEventListener('pointerup', alSoltar);
       window.removeEventListener('pointercancel', alSoltar);
+      window.removeEventListener('deviceorientation', alInclinar);
       document.removeEventListener('visibilitychange', alCambiarVisibilidad);
       canvas.removeEventListener('webglcontextlost', alPerderContexto);
       dejarDeEscucharMovimiento();

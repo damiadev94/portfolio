@@ -81,6 +81,13 @@ export const cubo = {
       y: 3.4, // 0–15 ° · inclinación vertical con el cursor
       suavizado: 0.05, // 0,01–1 · por cuadro · 1 = sigue al cursor sin retardo
     },
+    giroscopio: {
+      // Celular: inclinar el teléfono gira el cubo. En iPhone se pide permiso con el primer toque.
+      x: 14, // 0–30 ° · giro horizontal con el teléfono inclinado del todo
+      y: 9, // 0–30 ° · inclinación vertical
+      rango: 25, // 5–45 ° · cuánto hay que inclinar el teléfono para llegar al tope
+      suavizado: 0.08, // 0,01–1 · por cuadro
+    },
   },
 
   cursor: {
@@ -97,6 +104,35 @@ export const cubo = {
     giro: 110, // 0–180 ° · giro de las piezas que se corren
     luz: 0.2, // 0–3 · cuánto se enciende el núcleo con el cursor encima
     suavizado: 0.09, // 0,01–1 · por cuadro · 1 = sigue al cursor sin retardo
+  },
+
+  carga: {
+    // Mantener apretado el cubo armado: se contrae y se carga; al soltar, estalla y vuelve.
+    espera: 0.25, // 0,1–1 s · quieto apretado antes de empezar a cargar. Menos = se confunde con un clic
+    duracion: 1.4, // 0,4–3 s · de vacío a cargado del todo
+    contraer: 0.22, // 0–0,5 · fracción · cuánto se juntan las piezas hacia el centro
+    temblor: 1.6, // 0–3 · temblor extra cargado del todo, sobre el del cursor
+    luz: 1.5, // 0–4 · cuánto se enciende el núcleo cargado del todo. 1 = el doble
+    expandir: 0.55, // 0–1,5 · fracción · cuánto se separan las piezas al estallar
+    pico: 0.18, // 0,05–0,5 · fracción de la vuelta en que llega al máximo
+    vuelta: 1.6, // 0,5–4 s · del estallido al cubo armado
+  },
+
+  memoria: {
+    // Después de un arrastre fuerte, algunas piezas quedan corridas y vuelven de a poco.
+    velocidad: 0.06, // 0,01–0,3 · rad por cuadro de giro al soltar que cuenta como fuerte
+    piezas: 0.3, // 0–1 · fracción de piezas que se corren
+    distancia: 0.45, // 0–1,5 · unidades · cuánto se corren con un arrastre fuerte
+    giro: 35, // 0–90 ° · cuánto giran
+    vuelta: 4, // 1–10 s · cuánto tardan en volver a su lugar
+  },
+
+  estela: {
+    // Scroll rápido: las piezas se atrasan un poco y se separan, después se acomodan.
+    referencia: 2.5, // 0,5–6 · pantallas por segundo que cuentan como scroll rápido del todo
+    atraso: 0.35, // 0–1 · unidades · cuánto se atrasan las piezas en vertical
+    desorden: 0.7, // 0–1 · cuánto varía el atraso entre piezas. 0 = todas igual
+    separar: 0.1, // 0–0,4 · fracción · cuánto se separan del centro
   },
 
   vibracion: {
@@ -209,6 +245,16 @@ export const escena = {
   },
 
   luz: {
+    cursor: {
+      // Luz que sigue al cursor: los reflejos corren por los biseles. Solo con mouse.
+      color: '#fff4e8', // hex
+      intensity: 6, // 0–30
+      adelante: 3, // 0–8 · unidades · distancia delante del centro del cubo, hacia la cámara
+      distance: 10, // 0–20 · unidades · alcance
+      decay: 1.6, // 0–2
+      seguimiento: 0.1, // 0,01–1 · por cuadro · 1 = pegada al cursor
+      fundido: 0.6, // 0,1–2 s · aparece o se va al entrar o salir el cursor
+    },
     ambiente: {
       color: '#aabbbb', // hex
       intensity: 0.12, // 0–2 · relleno parejo. Mucho = escena chata
@@ -240,6 +286,18 @@ export const escena = {
       celular: 1024,
     },
     alcance: 7, // 2–15 · unidades · área que cubre. Más chica = más nítida
+  },
+
+  planos: {
+    // Cámara propia de S04 y S05, como planos distintos de un rodaje. Se mezcla con el scroll.
+    proceso: {
+      elevacion: -0.1, // −0,3–0,5 · S04: levemente desde abajo mientras el cubo se arma
+      distancia: 1, // 0,8–1,2 · veces la distancia normal
+    },
+    contacto: {
+      elevacion: 0.01, // −0,3–0,5 · S05: de frente
+      distancia: 0.95, // 0,8–1,2 · más cerca. Menos de 0,92 puede salirse de su lugar
+    },
   },
 
   camara: {
@@ -323,6 +381,18 @@ export const ui = {
     ease: 'power2.inOut', // curva GSAP de cada línea
     scrub: 0.6, // true · 0–2 s · cuánto tarda en alcanzar al scroll
   },
+  cursor: {
+    // Cursor propio: un cuadrado como una pieza. Solo con mouse y con movimiento.
+    tamano: 10, // 4–20 px · normal
+    tamanoEnlace: 40, // 16–80 px · sobre enlaces, botones y el cubo clicable
+    tamanoArrastre: 24, // 10–60 px · sobre el cubo, que se arrastra
+    tamanoVer: 76, // 40–140 px · sobre la miniatura de S03, con la palabra "Ver"
+    seguimiento: 0.28, // 0,05–1 · por cuadro · 1 = pegado al puntero
+  },
+  transicion: {
+    // Paso del inicio a la página del proyecto: la miniatura crece hasta ser la página.
+    duration: 0.7, // 0,3–1,5 s
+  },
   enlace: {
     duration: 0.25, // 0,15–0,4 s · subrayado de izquierda a derecha
   },
@@ -348,6 +418,12 @@ export const variablesCss = [
   `--ui-entrada-y: ${ui.entrada.y}px`,
   `--ui-enlace: ${segundosCss(ui.enlace.duration)}`,
   `--ui-boton-flecha-x: ${ui.boton.flechaX}px`,
+  // El cuadrado del cursor mide lo que el estado más grande y se achica con scale.
+  `--ui-cursor-ver: ${ui.cursor.tamanoVer}px`,
+  `--ui-cursor-normal: ${ui.cursor.tamano / ui.cursor.tamanoVer}`,
+  `--ui-cursor-enlace: ${ui.cursor.tamanoEnlace / ui.cursor.tamanoVer}`,
+  `--ui-cursor-arrastre: ${ui.cursor.tamanoArrastre / ui.cursor.tamanoVer}`,
+  `--ui-transicion: ${segundosCss(ui.transicion.duration)}`,
 ].join('; ');
 
 /** Curva de interfaz como trazado SVG, el formato de CustomEase. */

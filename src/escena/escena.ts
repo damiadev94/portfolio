@@ -103,6 +103,8 @@ export class Escena {
   private readonly camara = new PerspectiveCamera(camara.fov, 1, camara.near, camara.far);
   private readonly soltables: { dispose(): void }[] = [];
   private readonly luzNucleo: PointLight;
+  private readonly luzCursor: PointLight;
+  private readonly adelante = new Vector3();
   private readonly post: Post;
   private readonly mapaEntorno: Texture;
   private readonly rayo = new Raycaster();
@@ -120,6 +122,8 @@ export class Escena {
   private distancia: number = camara.distanciaMin;
   private centroX = 0;
   private centroY = 0;
+  private elevacion: number = camara.elevacion;
+  private factorDistancia = 1;
 
   /** Falla si el navegador no puede crear el contexto WebGL. */
   constructor(canvas: HTMLCanvasElement, esComputadora: boolean) {
@@ -172,6 +176,10 @@ export class Escena {
       cubo.nucleo.luz.decay,
     );
     this.escena.add(this.luzNucleo);
+
+    // Luz que sigue al cursor, delante del cubo. Arranca apagada.
+    this.luzCursor = new PointLight(luz.cursor.color, 0, luz.cursor.distance, luz.cursor.decay);
+    this.escena.add(this.luzCursor);
 
     const geometriaPiso = new PlaneGeometry(80, 80);
     const materialPiso = new MeshStandardMaterial({
@@ -244,12 +252,26 @@ export class Escena {
     this.aplicarCamara();
   }
 
+  /**
+   * Plano de la escena: altura de la cámara (fracción de la distancia, como `camara.elevacion`)
+   * y distancia (veces la normal). S04 y S05 tienen el suyo.
+   */
+  fijarPlano(elevacion: number, distancia: number): void {
+    if (elevacion === this.elevacion && distancia === this.factorDistancia) return;
+    this.elevacion = elevacion;
+    this.factorDistancia = distancia;
+    this.aplicarCamara();
+  }
+
   private aplicarCamara(): void {
     const t = this.centrado;
-    const distancia = this.distanciaBase * (1 + (cubo.enfoque.distanciaCamara - 1) * t);
+    const distancia =
+      this.distanciaBase * (1 + (cubo.enfoque.distanciaCamara - 1) * t) * this.factorDistancia;
     this.distancia = distancia;
     this.escalaPixel = (2 * distancia * this.tangente) / this.alto;
-    this.camara.position.set(0, distancia * camara.elevacion, distancia);
+    // Negativa, mira desde abajo.
+    const altura = distancia * this.elevacion;
+    this.camara.position.set(0, altura, distancia);
     this.camara.lookAt(0, 0, 0);
 
     const zonaX = this.zona.x + this.zona.ancho / 2;
@@ -300,6 +322,21 @@ export class Escena {
   iluminarNucleo(apertura: number, extra = 0): void {
     const { intensity, intensityAbierto } = cubo.nucleo.luz;
     this.luzNucleo.intensity = (intensity + (intensityAbierto - intensity) * apertura) * (1 + extra);
+  }
+
+  /**
+   * Ubica la luz del cursor donde apunta el cursor, `luz.cursor.adelante` unidades delante del
+   * centro del cubo. `intensidad` de 0 a 1.
+   */
+  iluminarCursor(x: number, y: number, ancho: number, alto: number, intensidad: number): void {
+    this.luzCursor.intensity = luz.cursor.intensity * intensidad;
+    if (intensidad <= 0) return;
+    this.apuntar(x, y, ancho, alto);
+    this.camara.getWorldDirection(this.adelante);
+    const { direction, origin } = this.rayo.ray;
+    const coseno = Math.max(1e-3, direction.dot(this.adelante));
+    const largo = Math.max(0, this.distancia - luz.cursor.adelante) / coseno;
+    this.luzCursor.position.copy(origin).addScaledVector(direction, largo);
   }
 
   /** Deja el objeto de frente a la cámara. */

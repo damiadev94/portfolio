@@ -353,6 +353,16 @@ Unidades del archivo: ángulos en grados, tiempos en segundos (como GSAP). El c�
 | `cubo.apertura.miniatura.ocupacion` / `.radio` | 0,95 / 0,2 | Ancho de la miniatura de S03 dentro del lugar del cubo, y esquinas en fracción del alto |
 | `cubo.apertura.miniatura.sombra.opacidad` / `.difuminado` / `.bajada` | 0,6 / 0,22 / 0,04 | Sombra difusa detrás de la miniatura |
 | `cubo.apertura.miniatura.atenuar` / `cubo.apertura.margenMiniatura` | 0,6 / 0,7 | Cuánto baja la luz del núcleo con la miniatura a la vista, y aire entre ella y las piezas |
+| `cubo.carga.espera` / `.duracion` / `.contraer` | 0,25 s / 1,4 s / 0,22 | Mantener apretado: cuánto esperar, cuánto tarda en cargarse y cuánto se contrae |
+| `cubo.carga.temblor` / `.luz` / `.expandir` / `.pico` / `.vuelta` | 1,6 / 1,5 / 0,55 / 0,18 / 1,6 s | Cargado: temblor y luz extra. Al soltar: cuánto estalla, cuándo llega al máximo y cuánto tarda en volver |
+| `cubo.memoria.velocidad` / `.piezas` / `.distancia` / `.giro` / `.vuelta` | 0,06 / 0,3 / 0,45 / 35° / 4 s | Arrastre fuerte: qué cuenta como fuerte, cuántas piezas quedan corridas, cuánto y cuánto tardan en volver |
+| `cubo.estela.referencia` / `.atraso` / `.desorden` / `.separar` | 2,5 / 0,35 / 0,7 / 0,1 | Scroll rápido: velocidad que cuenta como máxima, cuánto se atrasan las piezas y cuánto se separan |
+| `cubo.arrastre.giroscopio.x` / `.y` / `.rango` / `.suavizado` | 14° / 9° / 25° / 0,08 | Celular: giro con el teléfono inclinado y cuánto hay que inclinarlo |
+| `escena.luz.cursor.intensity` / `.adelante` / `.distance` / `.decay` | 6 / 3 / 10 / 1,6 | Luz que sigue al cursor, delante del cubo |
+| `escena.luz.cursor.seguimiento` / `.fundido` | 0,1 / 0,6 s | Qué tan pegada sigue al cursor y cuánto tarda en aparecer |
+| `escena.planos.proceso` / `.contacto` | elevación −0,1 / 0,01 · distancia 1 / 0,95 | Cámara de S04 (desde abajo) y S05 (de frente, más cerca) |
+| `ui.cursor.tamano` / `.tamanoEnlace` / `.tamanoArrastre` / `.tamanoVer` / `.seguimiento` | 10 / 40 / 24 / 76 px / 0,28 | Cursor propio en cada estado y qué tan pegado sigue |
+| `ui.transicion.duration` | 0,7 s | Paso del inicio a la página del proyecto |
 | `cubo.cursor.margen` | 0,9 | Distancia al borde, en unidades, a la que el cráter empieza a abrirse |
 | `cubo.vibracion.alcance` / `.amplitud` / `.giro` | 3 / 0,03 / 4° | Temblor de las piezas al acercarse el cursor: desde dónde empieza, cuánto se corren y giran |
 | `cubo.vibracion.frecuencia` / `.lejos` / `.suavizado` | 11 / 0,35 / 0,08 | Temblores por segundo, cuánto tiemblan las del lado opuesto, qué tan rápido sube y baja |

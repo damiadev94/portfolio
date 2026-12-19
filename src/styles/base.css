@@ -84,3 +84,36 @@ html[data-movimiento='quieto'] [data-entra] {
 }
 
 /* Texto de S02 y S03: aparece atado al scroll. Lo maneja lib/revelar.ts con GSAP (estilos en línea). */
+
+/* Paso entre páginas: el navegador funde una con la otra, y la miniatura de S03 crece hasta su
+   lugar en la página del proyecto (view-transition-name: proyecto en las dos). */
+@view-transition {
+  navigation: auto;
+}
+
+::view-transition-group(*) {
+  animation-duration: var(--ui-transicion);
+  animation-timing-function: var(--ui-curva);
+}
+
+/* Con pausa, el cambio de página es inmediato. Con movimiento reducido, ni se arma. */
+:root[data-movimiento='quieto']::view-transition-group(*),
+:root[data-movimiento='quieto']::view-transition-old(*),
+:root[data-movimiento='quieto']::view-transition-new(*) {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  @view-transition {
+    navigation: none;
+  }
+}
+
+/* Copia de A01 que deja el inicio al abrir el proyecto: es la que viaja. */
+.transicion-proyecto {
+  position: fixed;
+  z-index: 30;
+  object-fit: cover;
+  pointer-events: none;
+  view-transition-name: proyecto;
+}

@@ -6,6 +6,8 @@
 
 El inicio tiene S01, S02 y S03 sobre un solo cubo. En S01 reacciona al cursor. Al llegar a S02 se abre, va al centro y rodea el texto; en S03 viaja con ease-in-out hasta la miniatura y la rodea, con la nebulosa `acento` detrás. Materiales nuevos: estudio con paneles, contraluz, barniz y cepillado. V01 corre con el cursor encima (en el celular, solo). Pausa, movimiento reducido (fundidos) y sin WebGL resueltos. JS total: 188 KB comprimido (tope: 250); GSAP baja aparte. Con `?fps` en la dirección aparece un contador de cuadros para medir en equipos reales.
 
+**En la rama `feat/inmersion`:** luz que sigue al cursor, piezas que se atrasan con el scroll rápido, mantener apretado para cargar y estallar, piezas que quedan corridas tras un arrastre fuerte, giroscopio en el celular, V01 que se recorre con el cursor, transición entre páginas hacia el proyecto (falta la página de Caudal con `view-transition-name: proyecto`), cámara propia en S04 y S05, y cursor propio. Probado en simulación, falta teléfono real.
+
 **Próxima acción:** Damian revisa S04 y S05 (`npm run dev`, y `npm run dev:celular` en el teléfono). Después, la página de Caudal: faltan las capturas en video de P04.
 **Trabado por:** nada.
 

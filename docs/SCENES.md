@@ -39,8 +39,8 @@ Un solo canvas fijo detrás de todo el inicio. El cubo es el mismo objeto en tod
 | Qué entiende la visita | Quién es, qué hace y cómo contactarlo, sin bajar |
 | Entrada, 0 a 1,2 s | Las piezas aparecen desde el centro hacia afuera, achicadas, y crecen hasta formar el cubo. Empieza a respirar |
 | Entrada, 0,4 a 1,2 s | Entran la etiqueta, el titular y el texto, de a una línea |
-| Cursor | Arrastrar gira el cubo con inercia. Sin arrastre, mover el mouse lo inclina un poco. Sobre el cubo armado se abre un cráter donde está el cursor: adentro se ven la nebulosa y chispas de luz que suben. Sobre el fondo aparece una grilla blanca tenue en un círculo alrededor del cursor. Un clic en el cubo baja hasta S02 |
-| Dedo | Arrastrar en horizontal gira el cubo. El scroll vertical queda libre |
+| Cursor | Arrastrar gira el cubo con inercia. Sin arrastre, mover el mouse lo inclina un poco. Sobre el cubo armado se abre un cráter donde está el cursor: adentro se ven la nebulosa y chispas de luz que suben. Sobre el fondo aparece una grilla blanca tenue en un círculo alrededor del cursor. Un clic en el cubo baja hasta S02. Una luz sigue al cursor y hace correr los reflejos por los biseles; al acercarse, las piezas tiemblan. Mantener apretado el cubo lo contrae y lo carga; al soltar estalla y vuelve. Después de un arrastre fuerte, algunas piezas quedan corridas y vuelven solas |
+| Dedo | Arrastrar en horizontal gira el cubo. El scroll vertical queda libre. Inclinar el teléfono lo gira un poco (en iPhone, con permiso al primer toque). Mantener apretado también lo carga |
 | Si nadie lo usa | Gira solo, muy lento, y respira |
 | Scroll | El texto sube normal. El cubo queda fijo en su lugar |
 | Técnica | Three.js: 512 piezas (8 × 8 × 8) en una sola malla instanciada, con luz y sombra. CSS no puede hacer volumen ni luz |
@@ -77,7 +77,7 @@ Un solo canvas fijo detrás de todo el inicio. El cubo es el mismo objeto en tod
 |---|---|
 | Qué entiende la visita | Un caso de su trabajo, aclarado como ficticio |
 | Scroll | El cubo llega abierto desde S02 y viaja, con ease-in-out, hasta el lugar de la miniatura. Las piezas la rodean, la nebulosa brilla detrás y la miniatura aparece en el centro. Al salir, se vuelve a armar. Con más proyectos, viaja de una miniatura a la otra |
-| Cursor | Sobre la miniatura, el loop V01 avanza. Clic en la miniatura abre la página del proyecto |
+| Cursor | V01 corre solo; con el cursor encima, la posición horizontal elige el momento del video. Clic en la miniatura abre la página del proyecto, y la miniatura crece hasta su lugar en la página nueva |
 | Dedo | Tocar la miniatura abre el proyecto |
 | Con un solo proyecto | Una apertura. La escena dura 150vh |
 | Técnica | Three.js para el cubo y la miniatura como textura de video. GSAP ScrollTrigger maneja la apertura |

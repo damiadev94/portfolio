@@ -23,8 +23,20 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { cubo as controlesCubo } from '../config/controles';
 import { progresoLinea } from '../lib/pasos';
 
-const { piezas, material, nucleo, respiracion, entrada, apertura, cursor, vibracion, enfoque, armado } =
-  controlesCubo;
+const {
+  piezas,
+  material,
+  nucleo,
+  respiracion,
+  entrada,
+  apertura,
+  cursor,
+  vibracion,
+  memoria,
+  estela,
+  enfoque,
+  armado,
+} = controlesCubo;
 const VUELTA = Math.PI * 2;
 const RADIANES = Math.PI / 180;
 const GIRO_X = apertura.giro[0] * RADIANES;
@@ -40,6 +52,8 @@ const PROFUNDIDAD_MINIMA = 0.5;
 const GIRO_CURSOR = cursor.giro * RADIANES;
 const GIRO_VIBRACION = vibracion.giro * RADIANES;
 const VELOCIDAD_VIBRACION = vibracion.frecuencia * VUELTA;
+const GIRO_MEMORIA = memoria.giro * RADIANES;
+const ABAJO = new Vector3(0, -1, 0);
 /** Hasta dónde llega el cráter desde donde el rayo toca la caja del cursor, más grande que el cubo. */
 const PROFUNDIDAD_CRATER = cursor.profundidad + cursor.margen;
 
@@ -122,6 +136,12 @@ export interface EstadoCubo {
   cercania: number;
   /** Punto del rayo del cursor más cercano al centro, en coordenadas del cubo. */
   puntoCercano: Vector3;
+  /** Fracción que se suma a la distancia de cada pieza al centro: negativa se contrae, positiva estalla. */
+  pulso: number;
+  /** De 0 a 1: piezas corridas después de un arrastre fuerte. Baja sola. */
+  memoria: number;
+  /** De −1 a 1: velocidad del scroll. Positiva bajando: las piezas se atrasan hacia abajo. */
+  estela: number;
   /** Distancia de la cámara al centro del cubo: corrige la perspectiva del hueco y el recorte. */
   profundidad: number;
 }
@@ -142,6 +162,8 @@ export class Cubo {
   private readonly azar: Float32Array;
   /** Capa de cada pieza para el armado de S04: 0 abajo. */
   private readonly capa: Uint8Array;
+  /** Hacia dónde se corre cada pieza después de un arrastre fuerte. Cero en las que no se corren. */
+  private readonly desvio: Float32Array;
   private readonly distanciaMaxima: number;
 
   private readonly matriz = new Matrix4();
@@ -154,6 +176,8 @@ export class Cubo {
   private readonly relativo = new Vector3();
   private readonly lateral = new Vector3();
   private readonly escala = new Vector3();
+  private readonly abajoLocal = new Vector3();
+  private readonly orientacion = new Quaternion();
 
   constructor(porLado: number, segmentosBisel: number, conMaterialFisico: boolean) {
     this.cantidad = porLado ** 3;
@@ -198,6 +222,7 @@ export class Cubo {
     this.esBorde = new Uint8Array(this.cantidad);
     this.azar = new Float32Array(this.cantidad);
     this.capa = new Uint8Array(this.cantidad);
+    this.desvio = new Float32Array(this.cantidad * 3);
 
     const metal = new Color(material.color);
     const acento = new Color(nucleo.color);
@@ -220,6 +245,16 @@ export class Cubo {
           this.esBorde[indice] = borde ? 1 : 0;
           this.azar[indice] = Math.random();
           this.capa[indice] = Math.floor((j * armado.capas) / porLado);
+          // Solo las de afuera, que se ven: hacia afuera y un poco al azar.
+          if (borde && Math.random() < memoria.piezas) {
+            this.lateral
+              .set(x, y, z)
+              .normalize()
+              .add(this.posicion.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5))
+              .normalize()
+              .multiplyScalar(memoria.distancia * (0.5 + Math.random() * 0.5));
+            this.desvio.set([this.lateral.x, this.lateral.y, this.lateral.z], indice * 3);
+          }
           distanciaMaxima = Math.max(distanciaMaxima, distancia);
 
           // Afuera metal; adentro se mezcla con el acento según la cercanía al centro.
@@ -258,6 +293,13 @@ export class Cubo {
     const temblor = estado.cercania * (1 - suavizar(progresoApertura));
     const conTemblor = temblor > 0.001;
     const tiempoTemblor = segundos * VELOCIDAD_VIBRACION;
+    const conMemoria = estado.memoria > 0.001;
+    const conEstela = Math.abs(estado.estela) > 0.001;
+    const separacionEstela = 1 + Math.abs(estado.estela) * estela.separar;
+    if (conEstela) {
+      // "Abajo" de la pantalla, en coordenadas del cubo, que está girado.
+      this.abajoLocal.copy(ABAJO).applyQuaternion(this.orientacion.copy(this.grupo.quaternion).invert());
+    }
     const ejeRecorte = recorte?.eje === 'y' ? 1 : 0;
     const conRecorte = recorte !== null && recorte.peso > 0;
     const enPantalla = abierto && (conRecorte || hueco !== null);
@@ -289,7 +331,29 @@ export class Cubo {
           this.posiciones[base + 1] ?? 0,
           this.posiciones[base + 2] ?? 0,
         )
-        .multiplyScalar(pulso);
+        .multiplyScalar(pulso * (1 + estado.pulso * (0.7 + 0.6 * azar)));
+
+      // Arrastre fuerte: algunas piezas quedan corridas y vuelven de a poco.
+      let giroMemoria = 0;
+      if (conMemoria) {
+        const base3 = indice * 3;
+        const dx = this.desvio[base3] ?? 0;
+        const dy = this.desvio[base3 + 1] ?? 0;
+        const dz = this.desvio[base3 + 2] ?? 0;
+        if (dx !== 0 || dy !== 0 || dz !== 0) {
+          const peso = suavizar(estado.memoria);
+          this.posicion.x += dx * peso;
+          this.posicion.y += dy * peso;
+          this.posicion.z += dz * peso;
+          giroMemoria = peso * GIRO_MEMORIA * (azar * 2 - 1);
+        }
+      }
+
+      // Scroll rápido: cada pieza se atrasa un poco distinto, y el cubo se estira.
+      if (conEstela) {
+        const atraso = estado.estela * estela.atraso * (1 - estela.desorden + estela.desorden * azar);
+        this.posicion.multiplyScalar(separacionEstela).addScaledVector(this.abajoLocal, atraso);
+      }
 
       // Cráter: las piezas cerca del rayo del cursor se corren a los costados y se achican,
       // y dejan ver el interior. Se angosta hacia adentro y no pasa del centro: atrás queda cerrado.
@@ -338,8 +402,9 @@ export class Cubo {
       }
 
       let rotacion = this.rotacionNula;
-      if ((giroCrater !== 0 || conTemblor) && !abierto) {
-        this.giro.set(giroCrater + giroTemblorX, giroCrater * 0.7 + giroTemblorY, 0);
+      const giroPropio = giroCrater + giroMemoria;
+      if ((giroPropio !== 0 || conTemblor) && !abierto) {
+        this.giro.set(giroPropio + giroTemblorX, giroPropio * 0.7 + giroTemblorY, 0);
         rotacion = this.rotacion.setFromEuler(this.giro);
       }
       // Su propia apertura: en S04 su capa vuelve a armarse cuando entra su paso.
@@ -354,7 +419,11 @@ export class Cubo {
         this.posicion.multiplyScalar(1 + propio * alejar);
         escala *=
           1 - propio * (this.esBorde[indice] === 1 ? apertura.achicarExterior : apertura.achicarInterior);
-        this.giro.set(propio * azar * GIRO_X + giroCrater, propio * azar * GIRO_Y + giroCrater * 0.7, 0);
+        this.giro.set(
+          propio * azar * GIRO_X + giroCrater + giroMemoria,
+          propio * azar * GIRO_Y + (giroCrater + giroMemoria) * 0.7,
+          0,
+        );
         rotacion = this.rotacion.setFromEuler(this.giro);
 
         if (enPantalla) {

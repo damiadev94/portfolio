@@ -96,6 +96,7 @@ export function conectarRecorrido(cuboInicio: CuboInicio | null): () => void {
     deja: 0,
     contacto: 0,
     desplazamiento: 0,
+    velocidad: 0,
   };
 
   const aplicar = (): void => {
@@ -123,6 +124,8 @@ export function conectarRecorrido(cuboInicio: CuboInicio | null): () => void {
     // El texto de S02 queda fijo entre fijaEnfoque y finEnfoque; antes viene de abajo y después se va.
     estado.desplazamiento =
       scroll < fijaEnfoque ? fijaEnfoque - scroll : scroll > finEnfoque ? finEnfoque - scroll : 0;
+    // En pantallas por segundo: lo usa la estela de las piezas.
+    estado.velocidad = velocidad / alto;
     cuboInicio?.fijarRecorrido(estado);
 
     const fundido = esFundido();

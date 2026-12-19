@@ -5,6 +5,7 @@ import '../styles/base.css';
 import funnelDisplay from '@fontsource-variable/funnel-display/files/funnel-display-latin-wght-normal.woff2?url';
 import funnelSans from '@fontsource-variable/funnel-sans/files/funnel-sans-latin-wght-normal.woff2?url';
 import ControlMovimiento from '../components/ControlMovimiento.astro';
+import Cursor from '../components/Cursor.astro';
 import { escena, variablesCss } from '../config/controles';
 import { sitio } from '../config/site';
 
@@ -55,5 +56,6 @@ const { titulo, descripcion } = Astro.props;
   <body>
     <slot />
     <ControlMovimiento />
+    <Cursor />
   </body>
 </html>

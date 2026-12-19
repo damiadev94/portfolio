@@ -25,6 +25,8 @@ const RELLENO = sombra.difuminado + sombra.bajada;
 const PLANO = new Vector2(ANCHO_RELATIVO + RELLENO * 2, 1 + RELLENO * 2);
 const MITAD_IMAGEN = new Vector2(ANCHO_RELATIVO / 2, 0.5);
 const RADIO = Math.min(miniatura.radio, 0.5);
+/** Segundos de diferencia debajo de los cuales no vale la pena saltar: menos de un cuadro. */
+const SALTO_MINIMO = 1 / 30;
 
 /** Distancia con signo a un rectángulo redondeado: negativa adentro. */
 function distanciaRectangulo(x: number, y: number): number {
@@ -82,6 +84,8 @@ export class Miniatura {
   private video: HTMLVideoElement | null = null;
   private texturaVideo: VideoTexture | null = null;
   private quiereReproducir = false;
+  /** Con el cursor encima: el video sigue al cursor en lugar de correr solo. Null sin explorar. */
+  private explorando: number | null = null;
 
   constructor(urlImagen: string, private readonly urlVideo: string, private readonly alCargar: () => void) {
     this.imagen = new TextureLoader().load(urlImagen, alCargar, undefined, (error: unknown) => {
@@ -139,6 +143,43 @@ export class Miniatura {
     this.malla.scale.setScalar(escala);
   }
 
+  /** Alto de la imagen como se ve ahora, en unidades de escena. */
+  get altoActual(): number {
+    return this.malla.scale.y;
+  }
+
+  /** Radio de las esquinas, en fracción del alto. */
+  get radio(): number {
+    return RADIO;
+  }
+
+  /**
+   * Con el cursor sobre la miniatura, su posición horizontal elige el momento de V01.
+   * `u` es la coordenada de textura del plano (con la sombra); null deja de explorar y el video
+   * vuelve a correr solo.
+   */
+  explorar(u: number | null): void {
+    if (u === null) {
+      if (this.explorando === null) return;
+      this.explorando = null;
+      this.reproducir(this.quiereReproducir);
+      return;
+    }
+    const enImagen = ((u - 0.5) * PLANO.x) / ANCHO_RELATIVO + 0.5;
+    this.explorando = Math.min(1, Math.max(0, enImagen));
+    const video = this.video;
+    if (!video) return;
+    if (!video.paused) video.pause();
+    this.buscar(video);
+  }
+
+  /** Lleva el video al momento que pide el cursor, sin pedir otro salto hasta terminar el anterior. */
+  private buscar(video: HTMLVideoElement): void {
+    if (this.explorando === null || video.seeking || !Number.isFinite(video.duration)) return;
+    const destino = this.explorando * video.duration;
+    if (Math.abs(video.currentTime - destino) > SALTO_MINIMO) video.currentTime = destino;
+  }
+
   /** Opaca lo suficiente como para hacerle clic. */
   get activa(): boolean {
     return this.opacidad > 0.5;
@@ -165,6 +206,11 @@ export class Miniatura {
       },
       { once: true },
     );
+    // Cada salto termina en un cuadro nuevo: se pide dibujarlo y, si el cursor se movió, otro salto.
+    video.addEventListener('seeked', () => {
+      this.alCargar();
+      this.buscar(video);
+    });
     video.addEventListener('error', () => {
       console.error('No se pudo cargar el loop V01: queda la imagen A01', video.error);
     });
@@ -178,7 +224,7 @@ export class Miniatura {
   reproducir(reproducir: boolean): void {
     this.quiereReproducir = reproducir;
     const video = this.video;
-    if (!video) return;
+    if (!video || this.explorando !== null) return;
     if (reproducir && video.paused) {
       video.play().catch((error: unknown) => {
         // El navegador puede negar la reproducción (ahorro de batería): queda el último cuadro.
