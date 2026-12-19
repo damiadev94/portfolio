@@ -25,8 +25,8 @@ export const cubo = {
   material: {
     color: '#d5dedd', // hex · metal claro de las piezas exteriores
     metalness: 0, // 0–1 · 0 plástico, 1 metal
-    roughness: 0.7, // 0–1 · 0 espejo, 1 mate
-    envMapIntensity: 1.2, // 0–3 · cuánto refleja el estudio
+    roughness: 0, // 0–1 · 0 espejo, 1 mate
+    envMapIntensity: 3, // 0–3 · cuánto refleja el estudio
     clearcoat: 0.35, // 0–1 · capa de barniz encima del metal. Solo en computadora
     clearcoatRoughness: 0.18, // 0–1 · brillo de esa capa
     ior: 1.65, // 1–2,33 · índice de refracción: cambia la fuerza del reflejo. Solo en computadora
@@ -109,12 +109,12 @@ export const cubo = {
   orbita: {
     // Las piezas cerca del puntero giran a su alrededor, cada una a su ritmo y con su eje.
     // Empieza con el cursor cerca (vibracion.alcance) y al irse desandan el giro. No hay quieto ni en el celular.
-    radio: 1.6, // 0,3–3 · unidades · distancia al eje del cursor hasta la que giran
+    radio: 3, // 0,3–3 · unidades · distancia al eje del cursor hasta la que giran
     velocidad: 0.9, // 0–3 · rad/s · giro con el cursor encima
     variacion: 0.6, // 0–1 · cuánto cambia la velocidad entre piezas. 0 = todas igual
     contrarias: 0.35, // 0–1 · fracción de piezas que giran al revés
     caos: 0.45, // 0–1 · cuánto se inclina el eje de cada pieza. 0 = todas en el mismo plano
-    oleaje: 0.15, // 0–0,5 · fracción · cuánto se acercan y alejan del eje mientras giran
+    oleaje: 0.5, // 0–0,5 · fracción · cuánto se acercan y alejan del eje mientras giran
     giroPropio: 1.2, // 0–3 · cuánto giran sobre sí mismas, en vueltas por vuelta alrededor
     retorno: 1.4, // 0,3–4 s · cuánto tardan en desandar el giro al irse el cursor
   },
@@ -218,7 +218,7 @@ export const cubo = {
   apertura: {
     // Distancia, giro y achicado son los del prototipo aprobado.
     escalonado: 0.4, // 0–0,8 · cuánto se desfasan las piezas entre sí. 0 = todas a la vez
-    distancia: [1.75, 2.5], // veces la distancia al centro · mínimo y máximo por pieza
+    distancia: [1.75, 5], // veces la distancia al centro · mínimo y máximo por pieza
     giro: [137, 97], // 0–180 ° · giro máximo de cada pieza en x e y al abrirse
     achicarExterior: 0.3, // 0–1 · cuánto se achican las piezas de afuera
     achicarInterior: 1, // 0–1 · 1 = las de adentro desaparecen
