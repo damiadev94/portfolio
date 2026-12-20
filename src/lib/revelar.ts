@@ -5,6 +5,7 @@
  * (la 1, después la 2…); al dejar la escena, se van en el mismo orden. Subiendo, todo vuelve atrás.
  * Las etiquetas, enlaces y botones cuentan como una línea.
  * Los que están dentro de [data-revela-pasos] (S04) entran de a uno mientras la escena está fija.
+ * Los que tienen [data-enciende="n"] (las ideas de S02) encienden con su línea la franja n del cubo.
  * Quieto (pausa o movimiento reducido), todo queda visible y sin moverse.
  * Se carga con GSAP, después del primer cuadro. Sin JS, el texto se ve desde el principio.
  */
@@ -13,6 +14,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { SplitText } from 'gsap/SplitText';
 import { ui } from '../config/controles';
 import { alCambiarMovimiento, estaQuieto } from './movimiento';
+import { fijarLuces, luces } from './luces';
 
 const { revelar } = ui;
 /** Se parten en líneas: lo demás (etiquetas, enlaces, botones) es una sola línea. */
@@ -100,6 +102,15 @@ export function revelarConScroll(): () => void {
         { ...hastaValor, ease: revelar.ease, duration: duracion, immediateRender: entra },
         desde + orden * duracion * avance,
       );
+      const luz = luces[Number(elemento.closest<HTMLElement>('[data-enciende]')?.dataset.enciende)];
+      if (luz) {
+        linea.fromTo(
+          luz,
+          { valor: entra ? 0 : 1 },
+          { valor: entra ? 1 : 0, ease: 'none', duration: duracion, immediateRender: entra },
+          desde + orden * duracion * avance,
+        );
+      }
     });
   };
 
@@ -143,6 +154,8 @@ export function revelarConScroll(): () => void {
     animados = [];
     for (const partido of partidos) partido.revert();
     partidos = [];
+    // Quieto, las ideas están a la vista: sus luces, encendidas.
+    fijarLuces(1);
   };
 
   // Quieto: el texto queda entero y el scroll no lo mueve. Al reanudar, vuelve a seguirlo.

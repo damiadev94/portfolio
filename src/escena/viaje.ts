@@ -21,6 +21,10 @@ export interface FasesViaje {
   adentro: number;
   /** 0 a 1: S05, el cubo entero de nuevo con el núcleo encendido. */
   contacto: number;
+  /** 0 a 1, lineal: avance de S03 fija. La pared se arma con sus propias fases. */
+  pared: number;
+  /** 0 a 1: la pared se desarma antes de S04. */
+  deja: number;
 }
 
 interface Punto {
@@ -193,20 +197,48 @@ export class Viaje {
     this.curvaMira.getPoint(t, mira);
   }
 
-  /** Avance de una fase, de 0 a 1, con curva. */
-  private fase(nombre: NombreFase, avance: number): number {
+  /** Avance de una fase, de 0 a 1, con curva (o lineal). */
+  private fase(nombre: NombreFase, avance: number, lineal = false): number {
     const [[desde, fraccionDesde], [hasta, fraccionHasta]] = viaje.fases[nombre];
     const inicio = this.indice(desde) + fraccionDesde;
     const fin = this.indice(hasta) + fraccionHasta;
-    return suavizar(limitar((avance - inicio) / Math.max(1e-6, fin - inicio)));
+    const t = limitar((avance - inicio) / Math.max(1e-6, fin - inicio));
+    return lineal ? t : suavizar(t);
   }
 
-  fases(avance: number, destino: FasesViaje): FasesViaje {
+  /**
+   * Avance lineal de una fase medido en scroll y no en la curva: entre dos puntos que la cámara
+   * comparte (S03 fija), la curva no avanza pero el scroll sí.
+   */
+  private faseScroll(nombre: NombreFase, scroll: number): number {
+    const [[desde, fraccionDesde], [hasta, fraccionHasta]] = viaje.fases[nombre];
+    const marca = (nombrePunto: string, fraccion: number): number => {
+      const indice = this.indice(nombrePunto);
+      const aca = this.marcas[indice] ?? 0;
+      const siguiente = this.marcas[indice + 1] ?? aca;
+      return aca + (siguiente - aca) * fraccion;
+    };
+    const inicio = marca(desde, fraccionDesde);
+    const fin = marca(hasta, fraccionHasta);
+    return limitar((scroll - inicio) / Math.max(1, fin - inicio));
+  }
+
+  /** Posición y mirada de la cámara en un punto del viaje. */
+  punto(nombre: string, posicion: Vector3, mira: Vector3): void {
+    const punto = this.puntos[this.indice(nombre)];
+    if (!punto) return;
+    posicion.copy(punto.posicion);
+    mira.copy(punto.mira);
+  }
+
+  fases(avance: number, scroll: number, destino: FasesViaje): FasesViaje {
     const afuera = this.fase('afuera', avance);
     destino.alinear = this.fase('alinear', avance);
     destino.pasillo = this.fase('pasillo', avance) * (1 - this.fase('cierre', avance));
     destino.adentro = this.fase('adentro', avance) * (1 - afuera);
     destino.contacto = afuera;
+    destino.pared = this.faseScroll('pared', scroll);
+    destino.deja = suavizar(this.faseScroll('deja', scroll));
     return destino;
   }
 

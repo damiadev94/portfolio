@@ -200,24 +200,29 @@ export const cubo = {
   },
 
   pared: {
-    // S03: el cubo se aplana en una pared y la imagen del proyecto se arma en las piezas.
-    // Referencia: prototipos/apertura-pared. Columnas × filas × capas = piezas del cubo.
-    columnas: { computadora: 32, celular: 16 }, // entero · la pared de computadora es 16:9
-    filas: { computadora: 18, celular: 8 }, // entero · la de celular es 2:1: la imagen se recorta, no se deforma
-    largo: 4.4, // 2–6 pantallas · lo que dura S03 fija. Más = la apertura va más lenta
-    anchoMax: { computadora: 0.46, celular: 0.9 }, // 0,3–1 · fracción del ancho de la ventana. Pegada a la derecha en computadora
+    // S03, en el núcleo: un grupo de piezas forma delante de la cámara una pared con la imagen del
+    // proyecto. Referencia: prototipos/apertura-pared. Las piezas salen de las más cercanas al punto
+    // `origen`, detrás de la pared, y vuelven a su lugar antes de S04.
+    columnas: { computadora: 24, celular: 16 }, // entero · columnas × filas piezas. 16:9 o cerca: la imagen se recorta, no se deforma
+    filas: { computadora: 14, celular: 9 }, // entero
+    largo: 4.4, // 2–6 pantallas · lo que dura S03 fija. Más = la pared se arma más lenta
+    distancia: 2.7, // 1,5–5 unidades · delante de la cámara del núcleo
+    ancho: { computadora: 1.6, celular: 1.5 }, // unidades · ancho de la pared. Tiene que entrar en el pasillo
+    // Unidades a la derecha y arriba del eje del pasillo. En computadora a la derecha del texto; en el celular, arriba.
+    centro: { computadora: [0.55, 0.05], celular: [0, 0.3] },
+    origen: 0, // −3–5 unidades detrás de la pared · las piezas salen del anillo de afuera del cubo, de las más cercanas a este punto
     fases: {
-      // Fracción del recorrido de S03 fija: [empieza, termina].
-      aplanar: [0.03, 0.36], // el cubo se vuelve pared
-      girar: [0.3, 0.62], // cada pieza gira y muestra su parte de la imagen
-      cerrar: [0.64, 0.84], // las piezas se juntan y la imagen queda limpia
+      // Fracción del recorrido de S03 fija: [empieza, termina]. Termina antes de que el texto se vaya (ui.revelar.salida).
+      aplanar: [0.03, 0.3], // las piezas viajan a la pared
+      girar: [0.25, 0.5], // cada pieza gira y muestra su parte de la imagen
+      cerrar: [0.52, 0.68], // las piezas se juntan y la imagen queda limpia
     },
     aplanar: {
       distancia: 0.4, // 0–0,6 · retardo de las piezas lejos del centro de la pared
       azar: 0.2, // 0–0,4 · retardo al azar
       tramo: 0.4, // 0,1–1 · lo que tarda cada pieza. distancia + azar + tramo ≤ 1
       alcance: 1.25, // 1–2 · distancia (en mitades de la pared) que cuenta como borde
-      arco: [0.6, 2], // 0–3 unidades · cuánto salta cada pieza hacia la cámara en el viaje: mínimo y máximo
+      arco: [0.15, 0.5], // 0–1,5 unidades de escena · cuánto salta cada pieza hacia la cámara en el viaje: mínimo y máximo
       vuelta: 2.4, // 0–4 rad · giro de costado de cada pieza en el viaje
     },
     girar: {
@@ -229,14 +234,6 @@ export const cubo = {
       alcance: 1.85, // 1–3 · distancia que cuenta como borde
     },
     relleno: [0.8, 1.04], // 0,5–1,1 · fracción de la celda que ocupa cada pieza: abierta y cerrada
-    separacionCapas: [1.05, 2.65], // 1–4 celdas · distancia entre capas: abierta y cerrada
-    achicarAtras: 0.55, // 0–1 · cuánto se achican las capas de atrás al cerrarse
-    luz: {
-      // El núcleo pasa detrás de la pared: contraluz que sale por las rendijas.
-      detras: 1.2, // 0–4 unidades · distancia detrás de la pared
-      intensidad: 22, // 0–150 · con las piezas abiertas
-      intensidadCerrada: 6, // 0–150 · con la imagen limpia
-    },
     imagen: {
       brillo: 0.06, // 0–0,3 · cuánto de la luz de la pieza se suma a la imagen
       fiel: 1, // 0–1 · compensa el mapeo de tono para que la imagen se vea como A01. 0 = sin compensar
@@ -278,6 +275,8 @@ export const cubo = {
       pasillo: [['hero', 0.72], ['adentro', 0]], // se abre el pasillo
       adentro: [['hero', 0.8], ['frente', 0.85]], // la luz pasa de la de afuera a la del núcleo
       afuera: [['salida', 0], ['rodeo1', 0.5]], // vuelve la luz de afuera
+      pared: [['nucleo', 0], ['nucleoFin', 0]], // S03: la pared se arma (sus fases en cubo.pared.fases)
+      deja: [['nucleoFin', 0], ['nucleoFin', 0.7]], // las piezas de la pared vuelven a su lugar antes de que la cámara avance
       cierre: [['salida', 0.4], ['fin', 0]], // el pasillo se cierra
     },
     pasillo: {
@@ -303,11 +302,13 @@ export const cubo = {
       contraluz: 0.15, // 0–1 · fracción de la contraluz
       ambiente: 0.6, // 0–1 · fracción del ambiente
       reflejos: 0.35, // 0–1 · fracción de los reflejos del estudio
-      nucleo: 22, // 0–200 · intensidad de la luz del núcleo
+      nucleo: 9, // 0–200 · intensidad de la luz del núcleo. Baja: adentro está oscuro y se notan las luces de S02
+      colorNucleo: '#9fbdb8', // hex · el acento apagado: el acento pleno queda para las piezas que se encienden
       distanciaNucleo: 10, // 0–40 unidades · alcance
       nieblaNear: 2, // 0–20 unidades
       nieblaFar: 13, // 0–40 unidades
       nebulosa: 0, // 0–1 · cuánto queda de la nebulosa. Con la cámara en el núcleo, la tapa
+      neutro: 0.85, // 0–1 · las piezas de adentro pierden el acento y quedan metal: el acento queda para lo que se enciende
       fov: { computadora: 58, celular: 80 }, // 35–90 ° · más abierto adentro: se ven las dos paredes del pasillo. El celular es angosto: más
       resolucion: 0.7, // 0,5–1 · fracción de la resolución adentro: las paredes llenan la pantalla y cuestan. 1 = igual que afuera
       // Punto de fuga adentro, en fracción de la pantalla [x, y]. Afuera es el centro del lugar del cubo.
@@ -315,6 +316,19 @@ export const cubo = {
     },
     contacto: {
       nucleo: 1.2, // 0–3 · fracción que se suma al núcleo cuando el cubo queda entero en S05
+    },
+    luces: {
+      // S02: cada idea, al aparecer, enciende en acento una franja de las paredes del pasillo.
+      // Franjas de profundidad, en unidades de escena sobre el eje (la cámara de S02 está en 2,4): una por idea, cada una más al fondo.
+      franjas: [
+        [1.6, 0.4],
+        [0.2, -1.0],
+        [-1.2, -2.6],
+      ],
+      interior: 2.6, // unidades · solo las piezas que quedan contra la pared del pasillo (cerca del eje antes de abrirse)
+      proporcion: 0.5, // 0–1 · cuántas de esas se encienden. Menos = más salteado
+      intensidad: 1.1, // 0–2 · luz propia del acento. Hasta ~1,6 no pasa el umbral del bloom: parece luz y no neón
+      desdeX: -0.3, // unidades · solo las piezas a la derecha de esto: las de detrás del texto no se encienden
     },
   },
 } as const;

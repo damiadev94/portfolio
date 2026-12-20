@@ -1,13 +1,15 @@
 /**
- * Pared de S03: el cubo se aplana en una pared y la imagen del proyecto se arma en las piezas.
- * Referencia: prototipos/apertura-pared/index.html.
+ * Pared de S03, adentro del cubo: un grupo de piezas forma delante de la cámara una pared con la
+ * imagen del proyecto. Referencia: prototipos/apertura-pared/index.html.
  *
- * - asignarPared: a qué celda de la pared va cada pieza (x del cubo → columna, y → fila, z → capa).
- * - fasesPared: las tres fases (aplanar, girar, cerrar) según el avance de S03 y el armado de S04.
- * - sumarImagen: la imagen va en la cara frontal de las piezas de adelante (onBeforeCompile).
+ * - asignarPared: qué piezas van a la pared (las más cercanas a un punto detrás de ella) y a qué celda.
+ * - fasesPared: las tres fases (aplanar, girar, cerrar) según el avance de S03, y la vuelta antes de S04.
+ * - prepararShader: la imagen en la cara frontal de las piezas de la pared, la luz propia de S02 (aGlow)
+ *   y el gris de las piezas de adentro (onBeforeCompile).
  * - ImagenProyecto: A01 de entrada; V01 cuando empieza a reproducirse.
  */
 import {
+  Color,
   Matrix3,
   SRGBColorSpace,
   TextureLoader,
@@ -18,15 +20,16 @@ import {
   type Texture,
 } from 'three';
 import { cubo, escena } from '../config/controles';
-import { progresoLinea } from '../lib/pasos';
 
-const { pared, armado } = cubo;
+const { pared, material, nucleo, viaje } = cubo;
 /** Ancho sobre alto de A01 y V01. */
 const PROPORCION_IMAGEN = 16 / 9;
 /** Segundos de diferencia debajo de los cuales no vale la pena saltar en el video: menos de un cuadro. */
 const SALTO_MINIMO = 1 / 30;
-/** Cuánto se mezcla la posición x de cada pieza con azar al ordenarlas en columnas, en separaciones. */
-const DESORDEN_COLUMNAS = 1.4;
+/** Cuánto se mezcla la posición x de cada pieza con azar al ordenarlas en columnas, en celdas. */
+const DESORDEN_COLUMNAS = 0.6;
+/** Marca de las piezas que no van a la pared. */
+export const FUERA_DE_PARED = 0xffff;
 
 /** Arranca y llega con velocidad cero. */
 const suave = (valor: number): number => {
@@ -40,11 +43,9 @@ const tramo = (valor: number, [desde, hasta]: readonly [number, number]): number
 export interface LugaresPared {
   columnas: number;
   filas: number;
-  capas: number;
+  /** Columna de cada pieza; FUERA_DE_PARED si no va a la pared. */
   columna: Uint16Array;
   fila: Uint16Array;
-  /** 0 es la capa de adelante, la única que muestra la imagen. */
-  capa: Uint8Array;
   /** De 0 (centro de la pared) a 1 (borde): retardo del aplanado. */
   retardoAplanar: Float32Array;
   /** De 0 a 1: retardo del giro que muestra la imagen, del centro hacia afuera. */
@@ -52,88 +53,90 @@ export interface LugaresPared {
 }
 
 /**
- * Reparte las piezas en la pared como el prototipo: ordenadas por x (con algo de azar) en columnas,
- * cada columna por y en filas, y cada celda por z en capas (la de más adelante, primera).
- * Falla si las piezas no llenan la pared exacto: es un error de controles.ts.
+ * Elige columnas × filas piezas y las reparte como el prototipo: ordenadas por x (con algo de azar)
+ * en columnas y cada columna por y en filas. Las toma del anillo de afuera del cubo (lejos del eje
+ * del pasillo, z), que desde adentro no se ve: las paredes del pasillo quedan enteras. Entre ellas,
+ * las más cercanas a `origen`.
+ * @param posiciones de cada pieza, en coordenadas de la cámara (x a la derecha, y arriba), de a tres.
+ * @param separacion entre piezas, en las mismas unidades: el ancho de cada anillo.
  */
 export function asignarPared(
   posiciones: Float32Array,
-  separacion: number,
+  origen: readonly [number, number, number],
   columnas: number,
   filas: number,
+  celda: number,
+  separacion: number,
 ): LugaresPared {
   const cantidad = posiciones.length / 3;
-  const capas = cantidad / (columnas * filas);
-  if (!Number.isInteger(capas) || capas < 1) {
-    throw new Error(
-      `La pared de ${columnas} × ${filas} no se llena exacto con ${cantidad} piezas: revisá cubo.pared en controles.ts`,
-    );
+  const enPared = columnas * filas;
+  if (enPared > cantidad) {
+    throw new Error(`La pared de ${columnas} × ${filas} necesita más piezas que las ${cantidad} del cubo: revisá cubo.pared`);
   }
   const x = (n: number): number => posiciones[n * 3] ?? 0;
   const y = (n: number): number => posiciones[n * 3 + 1] ?? 0;
   const z = (n: number): number => posiciones[n * 3 + 2] ?? 0;
+  const distancia = (n: number): number => Math.hypot(x(n) - origen[0], y(n) - origen[1], z(n) - origen[2]);
 
-  const desorden = new Float32Array(cantidad);
-  for (let n = 0; n < cantidad; n++) desorden[n] = x(n) + (Math.random() - 0.5) * separacion * DESORDEN_COLUMNAS;
-  const orden = Array.from({ length: cantidad }, (_, n) => n).sort(
-    (a, b) => (desorden[a] ?? 0) - (desorden[b] ?? 0),
-  );
+  // Anillo de cada pieza alrededor del eje del pasillo: 0 el de afuera.
+  const lejos = (n: number): number => Math.max(Math.abs(x(n)), Math.abs(y(n)));
+  let maximo = 0;
+  for (let n = 0; n < cantidad; n++) maximo = Math.max(maximo, lejos(n));
+  const anillo = (n: number): number => Math.round((maximo - lejos(n)) / separacion);
+  const elegidas = Array.from({ length: cantidad }, (_, n) => n)
+    .sort((a, b) => anillo(a) - anillo(b) || distancia(a) - distancia(b))
+    .slice(0, enPared);
+  const desorden = new Map<number, number>();
+  for (const n of elegidas) desorden.set(n, x(n) + (Math.random() - 0.5) * celda * DESORDEN_COLUMNAS);
+  elegidas.sort((a, b) => (desorden.get(a) ?? 0) - (desorden.get(b) ?? 0));
 
-  const columna = new Uint16Array(cantidad);
+  const columna = new Uint16Array(cantidad).fill(FUERA_DE_PARED);
   const fila = new Uint16Array(cantidad);
-  const capa = new Uint8Array(cantidad);
-  const porColumna = filas * capas;
   for (let c = 0; c < columnas; c++) {
-    const enColumna = orden.slice(c * porColumna, (c + 1) * porColumna).sort((a, b) => y(a) - y(b));
-    for (let f = 0; f < filas; f++) {
-      const enCelda = enColumna.slice(f * capas, (f + 1) * capas).sort((a, b) => z(b) - z(a));
-      enCelda.forEach((pieza, profundidad) => {
-        columna[pieza] = c;
-        fila[pieza] = f;
-        capa[pieza] = profundidad;
-      });
-    }
+    const enColumna = elegidas.slice(c * filas, (c + 1) * filas).sort((a, b) => y(a) - y(b));
+    enColumna.forEach((pieza, f) => {
+      columna[pieza] = c;
+      fila[pieza] = f;
+    });
   }
 
   const medioX = (columnas - 1) / 2;
   const medioY = (filas - 1) / 2;
   const retardoAplanar = new Float32Array(cantidad);
   const retardoGiro = new Float32Array(cantidad);
-  for (let n = 0; n < cantidad; n++) {
+  for (const n of elegidas) {
     const dx = ((columna[n] ?? 0) - medioX) / medioX;
     const dy = ((fila[n] ?? 0) - medioY) / medioY;
     retardoAplanar[n] = Math.min(1, Math.hypot(dx, dy) / pared.aplanar.alcance);
-    retardoGiro[n] = Math.min(
-      1,
-      Math.hypot(dx * pared.girar.ancho, dy * pared.girar.alto) / pared.girar.alcance,
-    );
+    retardoGiro[n] = Math.min(1, Math.hypot(dx * pared.girar.ancho, dy * pared.girar.alto) / pared.girar.alcance);
   }
-  return { columnas, filas, capas, columna, fila, capa, retardoAplanar, retardoGiro };
+  return { columnas, filas, columna, fila, retardoAplanar, retardoGiro };
 }
 
 export interface FasesPared {
-  /** 0 a 1: el cubo se vuelve pared (antes de los retardos de cada pieza). */
+  /** 0 a 1: las piezas viajan a la pared (antes de los retardos de cada pieza). */
   aplanado: number;
   /** 0 a 1, lineal: el giro que muestra la imagen. */
   giro: number;
-  /** 0 a 1: las piezas se juntan. Se abre de nuevo cuando la primera capa vuelve al cubo en S04. */
+  /** 0 a 1: las piezas se juntan y la imagen queda limpia. */
   cierre: number;
-  /** 0 a 1: cuánto es pared el conjunto. Para la luz, la nebulosa, el cursor y el video. */
+  /** 0 a 1: cuánto es pared el conjunto. Para el video y el clic. */
   forma: number;
+  /** 0 a 1: las piezas vuelven a su lugar antes de S04. */
+  deja: number;
 }
 
 /**
  * @param progreso avance de S03 fija, de 0 a 1.
- * @param armadoS04 avance de S04, de 0 a 1: cada capa vuelve al cubo con su paso.
+ * @param deja de 0 a 1: la pared se desarma y cada pieza vuelve a su lugar.
  */
-export function fasesPared(progreso: number, armadoS04: number, destino: FasesPared): FasesPared {
+export function fasesPared(progreso: number, deja: number, destino: FasesPared): FasesPared {
   const aplanado = suave(tramo(progreso, pared.fases.aplanar));
-  // La pared se abre cuando la primera capa empieza a volver.
-  const primeraCapa = progresoLinea(armadoS04, 0, armado.capas);
   destino.aplanado = aplanado;
   destino.giro = tramo(progreso, pared.fases.girar);
-  destino.cierre = suave(tramo(progreso, pared.fases.cerrar)) * (1 - suave(primeraCapa));
-  destino.forma = aplanado * (1 - armadoS04);
+  destino.cierre = suave(tramo(progreso, pared.fases.cerrar)) * (1 - deja);
+  destino.forma = aplanado * (1 - deja);
+  destino.deja = deja;
   return destino;
 }
 
@@ -160,6 +163,9 @@ const SALIDA_ACES = new Matrix3().fromArray([
 
 export interface UniformesPared {
   [nombre: string]: { value: unknown };
+  uGlow: { value: Color };
+  uNeutro: { value: number };
+  uMetal: { value: Color };
   uImagen: { value: Texture };
   uMezcla: { value: number };
   uCierre: { value: number };
@@ -176,6 +182,10 @@ export interface UniformesPared {
 
 export function crearUniformesPared(imagen: { value: Texture }, lado: number, lugares: LugaresPared): UniformesPared {
   return {
+    // Luz propia de S02: el acento, con la intensidad de controles. Por debajo del umbral del bloom.
+    uGlow: { value: new Color(nucleo.color).multiplyScalar(viaje.luces.intensidad) },
+    uNeutro: { value: 0 },
+    uMetal: { value: new Color(material.color) },
     uImagen: imagen,
     uMezcla: { value: 0 },
     uCierre: { value: 0 },
@@ -192,17 +202,20 @@ export function crearUniformesPared(imagen: { value: Texture }, lado: number, lu
 }
 
 /**
- * Suma la imagen a la cara frontal de cada pieza. Es el shader del prototipo, con dos cambios:
- * la mezcla va después de la niebla (si no, la niebla agrisa la imagen) y la imagen se pasa por
- * la inversa del mapeo de tono ACES, porque acá el mapeo lo hace el posproceso (OutputPass).
- * Atributo por instancia aImg: columna / columnas, fila / filas, 1 si es de adelante (0 a 1).
+ * Suma la imagen a la cara frontal de las piezas de la pared. Es el shader del prototipo, con dos
+ * cambios: la mezcla va después de la niebla (si no, la niebla agrisa la imagen) y la imagen se pasa
+ * por la inversa del mapeo de tono ACES, porque acá el mapeo lo hace el posproceso (OutputPass).
+ * Atributo por instancia aImg: columna / columnas, fila / filas, 1 si es de la pared (0 a 1).
+ * Atributo aGlow: luz propia en acento (S02). uNeutro lleva el color de cada pieza al metal (adentro).
  */
-export function sumarImagen(material: MeshStandardMaterial, uniformes: UniformesPared): void {
+export function prepararShader(material: MeshStandardMaterial, uniformes: UniformesPared): void {
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniformes);
     shader.vertexShader =
       /* glsl */ `
       attribute vec3 aImg;
+      attribute float aGlow;
+      varying float vGlow;
       uniform float uLado;
       uniform float uCierre;
       varying vec3 vImg;
@@ -213,6 +226,7 @@ export function sumarImagen(material: MeshStandardMaterial, uniformes: Uniformes
         '#include <begin_vertex>',
         /* glsl */ `#include <begin_vertex>
         vImg = aImg;
+        vGlow = aGlow;
         vLoc = position.xy / uLado + 0.5;
         // Al cerrarse, la imagen también cubre el bisel: no quedan rendijas.
         vCara = smoothstep(mix(0.55, -0.3, uCierre), mix(0.95, 0.35, uCierre), normal.z) * aImg.z;
@@ -221,6 +235,10 @@ export function sumarImagen(material: MeshStandardMaterial, uniformes: Uniformes
     shader.fragmentShader =
       /* glsl */ `
       uniform sampler2D uImagen;
+      uniform vec3 uGlow;
+      uniform float uNeutro;
+      uniform vec3 uMetal;
+      varying float vGlow;
       uniform float uMezcla;
       uniform vec2 uCelda;
       uniform vec4 uRecorte;
@@ -247,7 +265,20 @@ export function sumarImagen(material: MeshStandardMaterial, uniformes: Uniformes
         return max(uEntradaInversa * inversaAjuste(y), 0.0) * 0.6 / uExposicion;
       }
     ` +
-      shader.fragmentShader.replace(
+      shader.fragmentShader
+        .replace(
+          '#include <color_fragment>',
+          /* glsl */ `#include <color_fragment>
+          diffuseColor.rgb = mix(diffuseColor.rgb, uMetal, uNeutro);
+          `,
+        )
+        .replace(
+          '#include <emissivemap_fragment>',
+          /* glsl */ `#include <emissivemap_fragment>
+          totalEmissiveRadiance += uGlow * vGlow;
+          `,
+        )
+        .replace(
         '#include <fog_fragment>',
         /* glsl */ `#include <fog_fragment>
         float conImagen = vCara * uMezcla;

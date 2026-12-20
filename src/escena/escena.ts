@@ -114,6 +114,9 @@ export class Escena {
   private readonly ambiente: AmbientLight;
   private readonly niebla: Fog;
   private readonly inicio = new Vector3();
+  private readonly proyectado = new Vector3();
+  private readonly colorNucleo = new Color(cubo.nucleo.luz.color);
+  private readonly colorNucleoAdentro = new Color(viaje.adentro.colorNucleo);
   private readonly soltables: { dispose(): void }[] = [];
   private readonly luzNucleo: PointLight;
   private readonly luzCursor: PointLight;
@@ -312,6 +315,12 @@ export class Escena {
     this.camara.updateMatrixWorld();
   }
 
+  /** Punto de la escena en la pantalla, en píxeles CSS. */
+  aPantalla(punto: Vector3, destino: Vector2): Vector2 {
+    this.proyectado.copy(punto).project(this.camara);
+    return destino.set(((this.proyectado.x + 1) / 2) * this.ancho, ((1 - this.proyectado.y) / 2) * this.alto);
+  }
+
   /** Posición de la cámara, en la escena. */
   get posicionCamara(): Vector3 {
     return this.camara.position;
@@ -339,6 +348,7 @@ export class Escena {
     this.ambiente.intensity = luz.ambiente.intensity * mezclar(1, luzAdentro.ambiente);
     // Con la luz principal apagada la sombra no aporta: no se vuelve a calcular.
     this.renderer.shadowMap.autoUpdate = this.principal.intensity > 0.01;
+    this.luzNucleo.color.copy(this.colorNucleo).lerp(this.colorNucleoAdentro, adentro);
     this.niebla.near = mezclar(niebla.near * ESCALA_CUBO, luzAdentro.nieblaNear);
     this.niebla.far = mezclar(niebla.far * ESCALA_CUBO, luzAdentro.nieblaFar);
   }

@@ -32,8 +32,8 @@ const puntos = [
       </p>
       <ul>
         {
-          puntos.map(({ titulo, texto }) => (
-            <li data-revela>
+          puntos.map(({ titulo, texto }, orden) => (
+            <li data-revela data-enciende={orden}>
               <strong>{titulo}</strong> {texto}
             </li>
           ))
