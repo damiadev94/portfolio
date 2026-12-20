@@ -13,6 +13,7 @@ import {
   DirectionalLight,
   DoubleSide,
   Fog,
+  Group,
   Matrix4,
   Mesh,
   MeshBasicMaterial,
@@ -37,6 +38,13 @@ import { cubo, escena as controlesEscena } from '../config/controles';
 import { Post } from './post';
 
 const { fondo, luz, sombra, camara, render, niebla } = controlesEscena;
+const { viaje } = cubo;
+/**
+ * El cubo mide `piezas.lado` por dentro y `viaje.lado` en la escena: todo lo que se mide en
+ * unidades de escena (cámara, luces, sombra, niebla) se escala igual.
+ */
+export const ESCALA_CUBO = viaje.lado / cubo.piezas.lado;
+const RADIANES = Math.PI / 180;
 
 const MAPEOS_TONO: Record<'ACESFilmic' | 'AgX' | 'Neutral', ToneMapping> = {
   ACESFilmic: ACESFilmicToneMapping,
@@ -98,7 +106,14 @@ function crearEstudio(): { escena: Scene; soltar(): void } {
 export class Escena {
   private readonly renderer: WebGLRenderer;
   private readonly escena = new Scene();
-  private readonly camara = new PerspectiveCamera(camara.fov, 1, camara.near, camara.far);
+  private readonly camara = new PerspectiveCamera(camara.fov, 1, camara.near, camara.far * ESCALA_CUBO);
+  /** El cubo y lo que va adentro, escalados a `viaje.lado`. */
+  private readonly mundo = new Group();
+  private readonly principal: DirectionalLight;
+  private readonly contraluz: DirectionalLight;
+  private readonly ambiente: AmbientLight;
+  private readonly niebla: Fog;
+  private readonly inicio = new Vector3();
   private readonly soltables: { dispose(): void }[] = [];
   private readonly luzNucleo: PointLight;
   private readonly luzCursor: PointLight;
@@ -114,16 +129,20 @@ export class Escena {
   private ancho = 1;
   private alto = 1;
   private zona: Zona = { x: 0, y: 0, ancho: 1, alto: 1 };
-  private distanciaBase: number = camara.distanciaMin;
   private escalaPixel = 0;
-  private distancia: number = camara.distanciaMin;
+  private distancia: number = camara.distanciaMin * ESCALA_CUBO;
   private centroX = 0;
   private centroY = 0;
-  private elevacion: number = camara.elevacion;
-  private factorDistancia = 1;
+  /** De 0 a 1: cámara adentro del cubo. */
+  private adentro = 0;
+  /** Fracción de la resolución: menos de 1 adentro. */
+  private resolucion = 1;
 
   /** Falla si el navegador no puede crear el contexto WebGL. */
-  constructor(canvas: HTMLCanvasElement, esComputadora: boolean) {
+  constructor(
+    canvas: HTMLCanvasElement,
+    private readonly esComputadora: boolean,
+  ) {
     this.renderer = new WebGLRenderer({ canvas, antialias: render.antialias });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, render.pixelRatioMax));
     this.renderer.toneMapping = MAPEOS_TONO[render.toneMapping];
@@ -133,7 +152,10 @@ export class Escena {
     this.renderer.shadowMap.type = PCFShadowMap;
 
     this.escena.background = new Color(fondo.color);
-    this.escena.fog = new Fog(niebla.color, niebla.near, niebla.far);
+    this.niebla = new Fog(niebla.color, niebla.near * ESCALA_CUBO, niebla.far * ESCALA_CUBO);
+    this.escena.fog = this.niebla;
+    this.mundo.scale.setScalar(ESCALA_CUBO);
+    this.escena.add(this.mundo);
 
     // Reflejos del estudio. El generador y la sala se sueltan apenas está el mapa.
     const generador = new PMREMGenerator(this.renderer);
@@ -146,39 +168,43 @@ export class Escena {
     this.escena.environmentIntensity = luz.entorno.environmentIntensity;
     this.soltables.push(mapaEntorno);
 
-    this.escena.add(new AmbientLight(luz.ambiente.color, luz.ambiente.intensity));
+    this.ambiente = new AmbientLight(luz.ambiente.color, luz.ambiente.intensity);
+    this.escena.add(this.ambiente);
 
     const principal = new DirectionalLight(luz.principal.color, luz.principal.intensity);
-    principal.position.set(...luz.principal.position);
+    this.principal = principal;
+    principal.position.set(...luz.principal.position).multiplyScalar(ESCALA_CUBO);
     principal.castShadow = true;
     const ladoSombra = esComputadora ? sombra.mapSize.computadora : sombra.mapSize.celular;
     principal.shadow.mapSize.set(ladoSombra, ladoSombra);
     Object.assign(principal.shadow.camera, {
-      left: -sombra.alcance,
-      right: sombra.alcance,
-      top: sombra.alcance,
-      bottom: -sombra.alcance,
+      left: -sombra.alcance * ESCALA_CUBO,
+      right: sombra.alcance * ESCALA_CUBO,
+      top: sombra.alcance * ESCALA_CUBO,
+      bottom: -sombra.alcance * ESCALA_CUBO,
+      far: 500 * ESCALA_CUBO,
     });
     this.escena.add(principal);
 
     const contraluz = new DirectionalLight(luz.contraluz.color, luz.contraluz.intensity);
-    contraluz.position.set(...luz.contraluz.position);
+    this.contraluz = contraluz;
+    contraluz.position.set(...luz.contraluz.position).multiplyScalar(ESCALA_CUBO);
     this.escena.add(contraluz);
 
     // Luz acento que sale del centro. En S03 pasa detrás de la pared.
     this.luzNucleo = new PointLight(
       cubo.nucleo.luz.color,
       cubo.nucleo.luz.intensity,
-      cubo.nucleo.luz.distance,
+      cubo.nucleo.luz.distance * ESCALA_CUBO,
       cubo.nucleo.luz.decay,
     );
     this.escena.add(this.luzNucleo);
 
     // Luz que sigue al cursor, delante del cubo. Arranca apagada.
-    this.luzCursor = new PointLight(luz.cursor.color, 0, luz.cursor.distance, luz.cursor.decay);
+    this.luzCursor = new PointLight(luz.cursor.color, 0, luz.cursor.distance * ESCALA_CUBO, luz.cursor.decay);
     this.escena.add(this.luzCursor);
 
-    const geometriaPiso = new PlaneGeometry(80, 80);
+    const geometriaPiso = new PlaneGeometry(80 * ESCALA_CUBO, 80 * ESCALA_CUBO);
     const materialPiso = new MeshStandardMaterial({
       color: fondo.piso.color,
       roughness: fondo.piso.roughness,
@@ -187,7 +213,7 @@ export class Escena {
     });
     const piso = new Mesh(geometriaPiso, materialPiso);
     piso.rotation.x = -Math.PI / 2;
-    piso.position.y = fondo.piso.y;
+    piso.position.y = fondo.piso.y * ESCALA_CUBO;
     piso.receiveShadow = true;
     // Sin profundidad y antes que todo: la grilla del fondo se ve también sobre el piso.
     // Nada lo atraviesa, así que el orden alcanza para que el cubo quede encima.
@@ -208,64 +234,113 @@ export class Escena {
     this.escena.add(objeto);
   }
 
+  /** Agrega algo que se mide como el cubo (piezas.lado) y se escala con él. */
+  agregarEnCubo(objeto: Object3D): void {
+    this.mundo.add(objeto);
+  }
+
   /** Ajusta el tamaño del canvas y la distancia para que el cubo entre en la zona. */
   encuadrar(ancho: number, alto: number, zona: Zona): void {
-    this.renderer.setSize(ancho, alto, false);
-    this.post.ajustar(ancho, alto, this.renderer.getPixelRatio());
     this.ancho = ancho;
     this.alto = alto;
+    this.aplicarResolucion();
     this.camara.aspect = ancho / alto;
     this.fijarZona(zona);
   }
 
   /**
-   * Cambia el lugar del cubo sin tocar el tamaño del canvas. Se puede llamar en cada cuadro:
-   * así el cubo pasa de un lugar a otro entre escenas.
+   * Cambia el lugar del cubo sin tocar el tamaño del canvas: la distancia de la cámara del hero
+   * y el centro de la imagen. En todo el viaje la imagen queda centrada en la zona del hero.
    */
   fijarZona(zona: Zona): void {
     const alto = this.alto;
     this.zona = zona;
     const ladoZona = Math.max(1, Math.min(zona.ancho, zona.alto) * camara.ocupacion);
     // Distancia a la que la extensión del cubo ocupa ladoZona píxeles de un alto total de `alto`.
-    this.distanciaBase = Math.min(
-      camara.distanciaMax,
-      Math.max(camara.distanciaMin, (camara.extension * alto) / (ladoZona * 2 * this.tangente)),
-    );
-    this.aplicarCamara();
-  }
-
-  /**
-   * Plano de la escena: altura de la cámara (fracción de la distancia, como `camara.elevacion`)
-   * y distancia (veces la normal). S04 y S05 tienen el suyo.
-   */
-  fijarPlano(elevacion: number, distancia: number): void {
-    if (elevacion === this.elevacion && distancia === this.factorDistancia) return;
-    this.elevacion = elevacion;
-    this.factorDistancia = distancia;
-    this.aplicarCamara();
-  }
-
-  /** setViewOffset corre el centro de la imagen al centro de la zona sin deformar la perspectiva. */
-  private aplicarCamara(): void {
-    const distancia = this.distanciaBase * this.factorDistancia;
+    const distancia =
+      ESCALA_CUBO *
+      Math.min(
+        camara.distanciaMax,
+        Math.max(camara.distanciaMin, (camara.extension * alto) / (ladoZona * 2 * this.tangente)),
+      );
     this.distancia = distancia;
     this.escalaPixel = (2 * distancia * this.tangente) / this.alto;
-    // Negativa, mira desde abajo.
-    const altura = distancia * this.elevacion;
-    this.camara.position.set(0, altura, distancia);
-    this.camara.lookAt(0, 0, 0);
+    this.inicio.set(0, distancia * camara.elevacion, distancia);
 
     this.centroX = this.zona.x + this.zona.ancho / 2;
     this.centroY = this.zona.y + this.zona.alto / 2;
-    this.camara.setViewOffset(
-      this.ancho,
-      this.alto,
-      this.ancho / 2 - this.centroX,
-      this.alto / 2 - this.centroY,
-      this.ancho,
-      this.alto,
-    );
+    this.aplicarLente();
+  }
+
+  /**
+   * setViewOffset corre el centro de la imagen sin deformar la perspectiva: afuera al centro de la
+   * zona del cubo, adentro al punto de fuga de `viaje.adentro.centro`. Adentro el FOV se abre.
+   */
+  private aplicarLente(): void {
+    const t = this.adentro;
+    const [fugaX, fugaY] = this.esComputadora ? viaje.adentro.centro.computadora : viaje.adentro.centro.celular;
+    const x = this.centroX + (fugaX * this.ancho - this.centroX) * t;
+    const y = this.centroY + (fugaY * this.alto - this.centroY) * t;
+    const fovAdentro = this.esComputadora ? viaje.adentro.fov.computadora : viaje.adentro.fov.celular;
+    this.camara.fov = camara.fov + (fovAdentro - camara.fov) * t;
+    this.camara.setViewOffset(this.ancho, this.alto, this.ancho / 2 - x, this.alto / 2 - y, this.ancho, this.alto);
     this.camara.updateProjectionMatrix();
+  }
+
+  private aplicarResolucion(): void {
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, render.pixelRatioMax) * this.resolucion);
+    this.renderer.setSize(this.ancho, this.alto, false);
+    this.post.ajustar(this.ancho, this.alto, this.renderer.getPixelRatio());
+  }
+
+  /** Posición de la cámara en el hero: mira al centro del cubo, levemente desde arriba. */
+  get posicionInicio(): Vector3 {
+    return this.inicio;
+  }
+
+  /**
+   * Ubica la cámara del viaje. `girarX` y `girarY` (grados) inclinan apenas la mirada, sin
+   * girarla sobre su eje.
+   */
+  ubicarCamara(posicion: Vector3, mira: Vector3, girarX: number, girarY: number): void {
+    this.camara.position.copy(posicion);
+    this.camara.lookAt(mira);
+    if (girarX !== 0 || girarY !== 0) {
+      this.camara.rotateY(-girarX * RADIANES);
+      this.camara.rotateX(-girarY * RADIANES);
+    }
+    this.camara.updateMatrixWorld();
+  }
+
+  /** Posición de la cámara, en la escena. */
+  get posicionCamara(): Vector3 {
+    return this.camara.position;
+  }
+
+  /**
+   * Luz de adentro, de 0 (afuera) a 1 (adentro del cubo): se apagan la luz principal y su sombra,
+   * baja la contraluz y la niebla se cierra.
+   */
+  fijarAdentro(adentro: number): void {
+    if (adentro !== this.adentro) {
+      this.adentro = adentro;
+      this.aplicarLente();
+      // Adentro, menos resolución: se cambia una sola vez al cruzar la mitad, no en cada cuadro.
+      const resolucion = adentro > 0.5 ? viaje.adentro.resolucion : 1;
+      if (resolucion !== this.resolucion) {
+        this.resolucion = resolucion;
+        this.aplicarResolucion();
+      }
+    }
+    const { adentro: luzAdentro } = viaje;
+    const mezclar = (afuera: number, dentro: number): number => afuera + (dentro - afuera) * adentro;
+    this.principal.intensity = luz.principal.intensity * mezclar(1, luzAdentro.principal);
+    this.contraluz.intensity = luz.contraluz.intensity * mezclar(1, luzAdentro.contraluz);
+    this.ambiente.intensity = luz.ambiente.intensity * mezclar(1, luzAdentro.ambiente);
+    // Con la luz principal apagada la sombra no aporta: no se vuelve a calcular.
+    this.renderer.shadowMap.autoUpdate = this.principal.intensity > 0.01;
+    this.niebla.near = mezclar(niebla.near * ESCALA_CUBO, luzAdentro.nieblaNear);
+    this.niebla.far = mezclar(niebla.far * ESCALA_CUBO, luzAdentro.nieblaFar);
   }
 
   /** Unidades de escena por píxel CSS, a la distancia del centro del cubo. */
@@ -283,7 +358,7 @@ export class Escena {
     return (this.alto * this.renderer.getPixelRatio()) / (2 * this.tangente);
   }
 
-  /** Distancia de la cámara al centro del cubo. */
+  /** Distancia de la cámara del hero al centro del cubo. */
   get distanciaCamara(): number {
     return this.distancia;
   }
@@ -298,9 +373,10 @@ export class Escena {
   }
 
   /** Intensidad y lugar de la luz del núcleo, en coordenadas de la escena (0 es el centro del cubo). */
-  iluminarNucleo(intensidad: number, posicion: Vector3): void {
+  iluminarNucleo(intensidad: number, posicion: Vector3, alcance: number): void {
     this.luzNucleo.intensity = intensidad;
     this.luzNucleo.position.copy(posicion);
+    this.luzNucleo.distance = alcance;
   }
 
   /**
@@ -314,7 +390,7 @@ export class Escena {
     this.camara.getWorldDirection(this.adelante);
     const { direction, origin } = this.rayo.ray;
     const coseno = Math.max(1e-3, direction.dot(this.adelante));
-    const largo = Math.max(0, this.distancia - luz.cursor.adelante) / coseno;
+    const largo = Math.max(0, this.distancia - luz.cursor.adelante * ESCALA_CUBO) / coseno;
     this.luzCursor.position.copy(origin).addScaledVector(direction, largo);
   }
 

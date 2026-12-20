@@ -1,12 +1,12 @@
 /**
- * El cubo del inicio: un solo canvas fijo para S01, S02 y S03.
+ * El cubo del inicio: un solo canvas fijo para todo el inicio.
+ * Prueba "Entrar al cubo": el scroll lleva la cámara por una curva (viaje.ts).
  * S01: armado a la derecha. Respira, gira solo y se arrastra. Con el cursor encima se abre un cráter
  * que deja ver la nebulosa y las chispas de adentro. Un clic lo lleva a S02.
  * Con mouse, una grilla en el fondo aparece alrededor del cursor.
- * S02: en calma, entero, más chico y a la derecha. Respira más lento.
- * S03: se aplana en una pared y la imagen del proyecto se arma en las piezas (pared.ts).
- * S04: la pared vuelve a ser cubo de abajo hacia arriba, una capa por paso.
- * S05: armado entero, con el núcleo más encendido.
+ * Entrada: el cubo queda de frente, se abre un pasillo y la cámara entra.
+ * S02 a S04: adentro, con la luz del núcleo. El cursor inclina apenas la mirada.
+ * S05: la cámara sale por atrás, rodea el cubo y vuelve al plano del hero. El pasillo se cierra.
  * Quieto (pausa o movimiento reducido): armado, sin respirar ni girar solo. El arrastre y el
  * recorrido siguen respondiendo, y solo se dibuja mientras algo cambia.
  */
@@ -17,7 +17,8 @@ import { Nebulosa } from './nebulosa';
 import { Grilla } from './grilla';
 import { Chispas } from './chispas';
 import { cubo, escena as controlesEscena } from '../config/controles';
-import { Escena, type Zona } from './escena';
+import { Escena, ESCALA_CUBO, type Zona } from './escena';
+import { Viaje, type FasesViaje } from './viaje';
 import { alCambiarMovimiento, esFundido, estaQuieto } from '../lib/movimiento';
 
 const {
@@ -34,8 +35,9 @@ const {
   estela: controlesEstela,
   nucleo,
   nebulosa: controlesNebulosa,
+  viaje: controlesViaje,
 } = cubo;
-const { planos, camara: controlesCamara } = controlesEscena;
+const CUARTO_DE_VUELTA = Math.PI / 2;
 const luzCursor = controlesEscena.luz.cursor;
 /** Mismo corte que la grilla de 12 columnas en tokens.css. */
 const CONSULTA_COMPUTADORA = '(min-width: 1024px)';
@@ -87,19 +89,11 @@ export interface OpcionesInicio {
   enlace: string;
 }
 
-/** Lo que maneja el scroll. Todo de 0 a 1, ya suavizado. */
+/** Lo que maneja el scroll. */
 export interface Recorrido {
-  /** 0 a 1: llegada a S02, el cubo se achica y se calma. */
-  enfoque: number;
-  /** 0 a 1, lineal: avance de S03 fija. Las fases de la pared salen de acá. */
-  pared: number;
-  /** 0 a 1: S04 vuelve a armar el cubo desde la pared, de abajo hacia arriba. */
-  armado: number;
-  /** 0 a 1: S03 termina, la pared viaja al lugar del cubo de S04. */
-  deja: number;
-  /** 0 a 1: llegada a S05, el núcleo se enciende más. */
-  contacto: number;
-  /** Velocidad del scroll suavizado, en pantallas por segundo. Positiva bajando. */
+  /** Scroll suavizado (scrub de ScrollTrigger), en píxeles. */
+  scroll: number;
+  /** Velocidad del scroll, en pantallas por segundo. Positiva bajando. */
   velocidad: number;
 }
 
@@ -218,13 +212,13 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
     );
     cuboMalla.usarEntorno(escena.entorno);
     nebulosa = new Nebulosa();
-    escena.agregar(cuboMalla.grupo);
-    escena.agregar(nebulosa.grupo);
+    escena.agregarEnCubo(cuboMalla.grupo);
+    escena.agregarEnCubo(nebulosa.grupo);
     if (conCursor) {
       grilla = new Grilla();
       chispas = new Chispas();
       escena.agregar(grilla.malla);
-      escena.agregar(chispas.puntos);
+      escena.agregarEnCubo(chispas.puntos);
     }
   } catch (error) {
     marcarSinWebgl(error);
@@ -246,31 +240,28 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
   let segundos = 0;
   let ritmo = 1;
   let ritmoObjetivo = 1;
-  let recorrido: Recorrido = {
-    enfoque: 0,
-    pared: 0,
-    armado: 0,
-    deja: 0,
-    contacto: 0,
-    velocidad: 0,
+  let recorrido: Recorrido = { scroll: 0, velocidad: 0 };
+  // El viaje de la cámara, atado a los bordes de cada escena.
+  const viaje = new Viaje();
+  const escenasViaje: Record<string, HTMLElement | null> = {
+    enfoque: document.querySelector<HTMLElement>('[data-escena="enfoque"]'),
+    proyectos: document.querySelector<HTMLElement>('[data-escena="proyectos"]'),
+    proceso: document.querySelector<HTMLElement>('[data-escena="proceso"]'),
+    contacto: document.querySelector<HTMLElement>('[data-escena="contacto"]'),
   };
-  // Lugar del cubo en cada escena. S04 y S05 marcan el suyo: en el celular el texto es más alto
-  // y el cubo tiene que achicarse para no taparlo. En computadora coinciden con el de S01.
-  const lugarEnfoque = document.querySelector<HTMLElement>('[data-lugar-enfoque]');
-  const lugarProceso = document.querySelector<HTMLElement>('[data-lugar-proceso]');
-  const lugarContacto = document.querySelector<HTMLElement>('[data-lugar-contacto]');
+  const fasesViaje: FasesViaje = { alinear: 0, pasillo: 0, adentro: 0, contacto: 0 };
+  let avanceViaje = 0;
+  const posicionCamara = new Vector3();
+  const miraCamara = new Vector3();
+  let miradaX = 0;
+  let miradaY = 0;
+  /** Giro al que llega el cubo al quedar de frente: el cuarto de vuelta más cercano. null en el hero. */
+  let giroDeFrente: number | null = null;
   // Lugar de la pared en S03: la columna de la derecha en computadora, arriba en el celular.
   const lugarPared = document.querySelector<HTMLElement>('[data-lugar-pared]');
   let zonaInicio: Zona = medirZona(lugar);
-  let zonaEnfoque: Zona = zonaInicio;
-  let zonaProceso: Zona = zonaInicio;
-  let zonaContacto: Zona = zonaInicio;
-  const zona: Zona = { ...zonaInicio };
-  const zonaIntermedia: Zona = { ...zonaInicio };
-  const zonaPrevia: Zona = { ...zonaInicio };
-  // Rectángulo de la capa de adelante de la pared, en píxeles de la pantalla: en S03 y al llegar a S04.
+  // Rectángulo de la capa de adelante de la pared, en píxeles de la pantalla.
   let paredEnS03: Zona = { ...zonaInicio };
-  let paredEnS04: Zona = { ...zonaInicio };
   const rectPared: Zona = { ...zonaInicio };
   const ubicacionPared: UbicacionPared = {
     centro: new Vector3(),
@@ -355,13 +346,8 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
     estela: 0,
     orbita: 0,
     fuerzaOrbita: 0,
-  };
-
-  /** Lugar del cubo para el recorrido actual: de S01 al de S02, al de S04 al irse S03, y al de S05 al llegar. */
-  const ubicarZona = (): Zona => {
-    mezclarZona(zonaInicio, zonaEnfoque, recorrido.enfoque, zonaPrevia);
-    mezclarZona(zonaPrevia, zonaProceso, recorrido.deja, zonaIntermedia);
-    return mezclarZona(zonaIntermedia, zonaContacto, recorrido.contacto, zona);
+    pasillo: 0,
+    camara: posicionCamara,
   };
 
   /**
@@ -384,12 +370,9 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
 
   const encuadrar = (): void => {
     zonaInicio = medirZona(lugar);
-    zonaEnfoque = lugarEnfoque ? medirEnEscena(lugarEnfoque) : zonaInicio;
-    zonaProceso = lugarProceso ? medirEnEscena(lugarProceso) : zonaInicio;
-    zonaContacto = lugarContacto ? medirEnEscena(lugarContacto) : zonaProceso;
     paredEnS03 = encajarPared(lugarPared ? medirEnEscena(lugarPared) : zonaInicio);
-    paredEnS04 = encajarPared(zonaProceso);
-    escena.encuadrar(canvas.clientWidth, canvas.clientHeight, ubicarZona());
+    escena.encuadrar(canvas.clientWidth, canvas.clientHeight, zonaInicio);
+    viaje.medir(escena.posicionInicio, escenasViaje);
     grilla?.encuadrar(canvas.clientHeight, escena.pixeles);
     pedirCuadro();
   };
@@ -399,7 +382,7 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
    * del centro del cubo. Al dejar S03 viaja al lugar del cubo de S04.
    */
   const ubicarPared = (): void => {
-    mezclarZona(paredEnS03, paredEnS04, recorrido.deja, rectPared);
+    mezclarZona(paredEnS03, paredEnS03, 0, rectPared);
     const escala = escena.unidadesPorPixel;
     const orientacion = escena.orientacionCamara;
     const celda = (rectPared.ancho * escala) / columnas;
@@ -417,7 +400,8 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
     arriba.multiplyScalar(celda);
   };
 
-  const avanzar = (dtMs: number, quieto: boolean): void => {
+  /** @param alinear de 0 a 1: el cubo deja de girar solo y queda de frente a la cámara. */
+  const avanzar = (dtMs: number, quieto: boolean, alinear: number): void => {
     const pasos = dtMs / MS_POR_CUADRO;
     if (!quieto) {
       // El ritmo cambia de a poco: la respiración se frena sin saltos.
@@ -436,7 +420,7 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
       pendienteX = 0;
       pendienteY = 0;
     } else {
-      const objetivo = quieto ? 0 : GIRO_SOLO;
+      const objetivo = quieto || alinear > 0 ? 0 : GIRO_SOLO;
       velocidadInclinacion *= arrastre.inercia ** pasos;
       velocidadRotacion = quieto
         ? velocidadRotacion * arrastre.inercia ** pasos
@@ -479,7 +463,7 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
     memoria = quieto ? 0 : Math.max(0, memoria - dtMs / VUELTA_MEMORIA_MS);
 
     // Luz del cursor: sigue al cursor y se enciende o apaga de a poco.
-    const luzMeta = conCursor && mouseEnVentana && !quieto ? 1 : 0;
+    const luzMeta = conCursor && mouseEnVentana && !quieto && alinear < 1 ? 1 - alinear : 0;
     const pasoLuz = dtMs / FUNDIDO_LUZ_MS;
     luzFuerza = luzMeta > luzFuerza ? Math.min(luzMeta, luzFuerza + pasoLuz) : Math.max(luzMeta, luzFuerza - pasoLuz);
     const seguirLuz = Math.min(1, luzCursor.seguimiento * pasos);
@@ -492,11 +476,20 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
       telefonoY += (telefonoObjetivoY - telefonoY) * seguirTelefono;
     }
 
-    cuboMalla.grupo.rotation.set(
-      inclinacion + mouseY * MOUSE_Y + telefonoY * GIRO_TELEFONO_Y,
-      rotacion + mouseX * MOUSE_X + telefonoX * GIRO_TELEFONO_X,
-      0,
-    );
+    // Al entrar, el cubo gira hasta el cuarto de vuelta más cercano: queda una cara de frente.
+    const giroX = inclinacion + mouseY * MOUSE_Y + telefonoY * GIRO_TELEFONO_Y;
+    const giroY = rotacion + mouseX * MOUSE_X + telefonoX * GIRO_TELEFONO_X;
+    if (alinear <= 0) giroDeFrente = null;
+    else giroDeFrente ??= Math.round(giroY / CUARTO_DE_VUELTA) * CUARTO_DE_VUELTA;
+    const meta = giroDeFrente ?? giroY;
+    cuboMalla.grupo.rotation.set(giroX * (1 - alinear), giroY + (meta - giroY) * alinear, 0);
+
+    // Adentro, el cursor inclina apenas la mirada.
+    const seguirMirada = Math.min(1, controlesViaje.mirada.suavizado * pasos);
+    if (!quieto) {
+      miradaX += (objetivoMouseX - miradaX) * seguirMirada;
+      miradaY += (objetivoMouseY - miradaY) * seguirMirada;
+    }
   };
 
   /**
@@ -538,20 +531,6 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
     return true;
   };
 
-  /** Plano de la cámara: el de siempre, el de S04 al irse S03 y el de S05 al llegar. */
-  const ubicarPlano = (fundido: boolean): void => {
-    if (fundido) {
-      escena.fijarPlano(controlesCamara.elevacion, 1);
-      return;
-    }
-    const elevacionProceso = interpolar(controlesCamara.elevacion, planos.proceso.elevacion, recorrido.deja);
-    const distanciaProceso = interpolar(1, planos.proceso.distancia, recorrido.deja);
-    escena.fijarPlano(
-      interpolar(elevacionProceso, planos.contacto.elevacion, recorrido.contacto),
-      interpolar(distanciaProceso, planos.contacto.distancia, recorrido.contacto),
-    );
-  };
-
   const progresoEntrada = (ahora: number): number => {
     if (!conEntrada) return 1;
     if (inicioEntrada < 0) inicioEntrada = ahora;
@@ -567,15 +546,22 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
     // Movimiento reducido: la pared se arma igual con el scroll, pero fundida, sin arco ni giros.
     const fundido = esFundido();
 
-    avanzar(dtMs, quieto);
-    escena.fijarZona(ubicarZona());
-    ubicarPlano(fundido);
+    avanceViaje = viaje.avance(recorrido.scroll);
+    const fasesCamara = viaje.fases(avanceViaje, fasesViaje);
+    const libre = 1 - fasesCamara.alinear;
+    avanzar(dtMs, quieto, fasesCamara.alinear);
+    viaje.camara(avanceViaje, posicionCamara, miraCamara);
+    const grados = controlesViaje.mirada.grados * fasesCamara.adentro;
+    escena.ubicarCamara(posicionCamara, miraCamara, miradaX * grados, miradaY * grados);
+    escena.fijarAdentro(fasesCamara.adentro);
+    cuboMalla.fijarReflejos(1 + (controlesViaje.adentro.reflejos - 1) * fasesCamara.adentro);
     ubicarPared();
     estadoCubo.segundos = segundos;
     estadoCubo.entrada = quieto ? 1 : progresoEntrada(ahora);
-    estadoCubo.enfoque = recorrido.enfoque;
-    estadoCubo.pared = recorrido.pared;
-    estadoCubo.armado = recorrido.armado;
+    estadoCubo.enfoque = 0;
+    estadoCubo.pared = 0;
+    estadoCubo.armado = 0;
+    estadoCubo.pasillo = fasesCamara.pasillo;
     estadoCubo.fundido = fundido;
     estadoCubo.fuerzaCursor = fuerzaCursor;
     estadoCubo.cercania = cercania + suavizar(carga) * controlesCarga.temblor;
@@ -583,16 +569,17 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
     estadoCubo.memoria = memoria;
     estadoCubo.orbita = orbita;
     estadoCubo.fuerzaOrbita = cercania;
-    estadoCubo.estela = quieto ? 0 : limitar(recorrido.velocidad / controlesEstela.referencia, -1, 1);
+    estadoCubo.estela = quieto ? 0 : limitar(recorrido.velocidad / controlesEstela.referencia, -1, 1) * libre;
     cuboMalla.actualizar(estadoCubo);
     const fases = cuboMalla.fasesPared;
 
     // El cursor enciende el interior solo con el cubo armado.
     const interior = suavizar(fuerzaCursor) * (1 - suavizar(fases.forma));
     const extraNebulosa =
-      controlesNebulosa.intensidadCursor * interior + controlesNebulosa.intensidadContacto * recorrido.contacto;
-    nebulosa.actualizar(segundos, 1 - fases.forma, escena.orientacionCamara, extraNebulosa);
-    chispas?.actualizar(segundos, interior, escena.escalaPuntos);
+      controlesNebulosa.intensidadCursor * interior + controlesNebulosa.intensidadContacto * fasesCamara.contacto;
+    const nebulosaAdentro = 1 + (controlesViaje.adentro.nebulosa - 1) * fasesCamara.adentro;
+    nebulosa.actualizar(segundos, (1 - fases.forma) * nebulosaAdentro, escena.orientacionCamara, extraNebulosa);
+    chispas?.actualizar(segundos, interior, escena.escalaPuntos * ESCALA_CUBO);
 
     // Núcleo: adentro del cubo; en la pared, detrás, como contraluz que sale por las rendijas.
     const enCubo =
@@ -600,13 +587,18 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
       (1 +
         fuerzaCursor * cursor.luz +
         suavizar(carga) * controlesCarga.luz +
-        recorrido.contacto * nucleo.luz.extraContacto);
+        fasesCamara.contacto * controlesViaje.contacto.nucleo);
+    const adentro = interpolar(enCubo, controlesViaje.adentro.nucleo, fasesCamara.adentro);
     const enPared = interpolar(pared.luz.intensidad, pared.luz.intensidadCerrada, fases.cierre);
     posicionNucleo
       .copy(ubicacionPared.centro)
       .addScaledVector(ubicacionPared.atras, pared.luz.detras)
       .multiplyScalar(fases.forma);
-    escena.iluminarNucleo(interpolar(enCubo, enPared, fases.forma), posicionNucleo);
+    escena.iluminarNucleo(
+      interpolar(adentro, enPared, fases.forma),
+      posicionNucleo,
+      interpolar(nucleo.luz.distance * ESCALA_CUBO, controlesViaje.adentro.distanciaNucleo, fasesCamara.adentro),
+    );
     escena.iluminarCursor(luzX, luzY, canvas.clientWidth, canvas.clientHeight, suavizar(luzFuerza));
     // V01 corre solo con la pared a la vista y la imagen girada; con el cursor encima, lo maneja el cursor.
     imagenProyecto.reproducir(fases.forma > pared.video.desde && fases.giro > 0 && !quieto);
@@ -638,11 +630,11 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
     if (cuadro === 0 && !document.hidden) cuadro = requestAnimationFrame(dibujarCuadro);
   }
 
-  /** El clic en el cubo lleva a S02 solo desde S01: más abajo el cubo ya pasó por ahí. */
-  const enS01 = (): boolean => recorrido.enfoque < ARMADO_HASTA && recorrido.pared === 0;
+  /** El clic en el cubo lleva a S02 solo desde S01: más abajo la cámara ya entró. */
+  const enS01 = (): boolean => viaje.enHero(avanceViaje);
 
-  /** El cubo armado reacciona al cursor; la pared, no. */
-  const esCubo = (): boolean => cuboMalla.fasesPared.forma < ARMADO_HASTA;
+  /** El cubo reacciona al cursor y se arrastra solo en el hero. */
+  const esCubo = (): boolean => enS01() && cuboMalla.fasesPared.forma < ARMADO_HASTA;
 
   const enCanvas = (evento: PointerEvent): { x: number; y: number; ancho: number; alto: number } => {
     const rect = canvas.getBoundingClientRect();
@@ -733,7 +725,7 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
   };
 
   const alApretar = (evento: PointerEvent): void => {
-    if (!evento.isPrimary) return;
+    if (!evento.isPrimary || !enS01()) return;
     puntero = {
       id: evento.pointerId,
       x: evento.clientX,
@@ -880,9 +872,8 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
   observadorTamano.observe(canvas);
   observadorTamano.observe(lugar);
   if (lugarPared) observadorTamano.observe(lugarPared);
-  if (lugarEnfoque) observadorTamano.observe(lugarEnfoque);
-  if (lugarProceso) observadorTamano.observe(lugarProceso);
-  if (lugarContacto) observadorTamano.observe(lugarContacto);
+  // El largo de la página cambia las marcas del viaje.
+  observadorTamano.observe(document.body);
   // El lugar del cubo depende del alto del texto: se mide de nuevo con las fuentes cargadas.
   document.fonts.ready.then(encuadrar, (error: unknown) => {
     console.warn('No se pudo esperar la carga de las fuentes', error);

@@ -47,7 +47,15 @@ const {
   enfoque,
   armado,
   pared,
+  viaje,
 } = controlesCubo;
+/** De unidades de escena a unidades del cubo (piezas.lado). */
+const A_LOCAL = piezas.lado / viaje.lado;
+const RADIO_PASILLO = viaje.pasillo.radio * A_LOCAL;
+const ALCANCE_PASILLO = Math.max(RADIO_PASILLO + 1e-3, viaje.pasillo.alcance * A_LOCAL);
+const CERCA_MAX = viaje.cerca.max * A_LOCAL;
+const CERCA_MIN = Math.min(CERCA_MAX - 1e-3, viaje.cerca.min * A_LOCAL);
+const PESO_RETARDO = viaje.pasillo.retardoCentro + viaje.pasillo.retardoFondo;
 const VUELTA = Math.PI * 2;
 const RADIANES = Math.PI / 180;
 /** Lado de la textura de cepillado, en píxeles. Se repite en cada cara. */
@@ -153,6 +161,10 @@ export interface EstadoCubo {
   orbita: number;
   /** De 0 a 1: cuánto giran alrededor del cursor. */
   fuerzaOrbita: number;
+  /** De 0 a 1: pasillo abierto a lo largo del eje de la cámara. */
+  pasillo: number;
+  /** Posición de la cámara, en la escena. Las piezas cerca de ella se achican. */
+  camara: Vector3;
 }
 
 export class Cubo {
@@ -209,6 +221,12 @@ export class Cubo {
   private readonly enPared = new Vector3();
   private readonly giroPared = new Quaternion();
   private readonly giroViaje = new Quaternion();
+  private readonly camaraLocal = new Vector3();
+  private readonly ejeAncho = new Vector3();
+  private readonly ejeAlto = new Vector3();
+  private readonly ejeFondo = new Vector3();
+  private readonly giroMundo = new Quaternion();
+  private readonly mitad: number;
 
   /**
    * @param columnas y @param filas de la pared de S03: columnas × filas × capas tiene que dar porLado³.
@@ -227,6 +245,7 @@ export class Cubo {
     const tamano = separacion * piezas.tamano;
     this.tamanoPieza = tamano;
     const mitad = piezas.lado / 2;
+    this.mitad = mitad;
 
     this.geometria = new RoundedBoxGeometry(
       tamano,
@@ -414,6 +433,18 @@ export class Cubo {
     const aplanadoTramo = Math.max(1e-6, pared.aplanar.tramo);
     const giroTramo = Math.max(1e-6, pared.girar.tramo);
     if (conPared) this.ubicarPared(ubicacion);
+
+    // Pasillo: los ejes de la pantalla y la cámara, en coordenadas del cubo (que puede estar girado).
+    this.grupo.updateWorldMatrix(true, false);
+    this.inversa.copy(this.grupo.matrixWorld).invert();
+    this.camaraLocal.copy(estado.camara).applyMatrix4(this.inversa);
+    this.grupo.getWorldQuaternion(this.giroMundo).invert();
+    this.ejeAncho.set(1, 0, 0).applyQuaternion(this.giroMundo);
+    this.ejeAlto.set(0, 1, 0).applyQuaternion(this.giroMundo);
+    this.ejeFondo.set(0, 0, 1).applyQuaternion(this.giroMundo);
+    const pasillo = estado.pasillo;
+    const conPasillo = pasillo > 0.001;
+    const tramoPasillo = Math.max(1e-6, viaje.pasillo.tramo);
     this.actualizarImagen(estado.armado);
     // Con movimiento reducido la imagen aparece con las piezas, que ya llegan de frente.
     this.uniformes.uMezcla.value = fundido ? fases.aplanado : Math.min(1, fases.giro * 5);
@@ -547,6 +578,45 @@ export class Cubo {
       this.posicion.multiplyScalar(tamanoCubo);
       escala *= tamanoCubo;
 
+      // Pasillo: las piezas se corren hacia afuera del eje de la cámara, en anillos cuadrados.
+      // De 0 a `alcance` pasan a ocupar de `radio` a `alcance`: el centro queda libre.
+      // Se abren primero las del centro y las de la cara de adelante.
+      if (conPasillo) {
+        const ancho = this.posicion.dot(this.ejeAncho);
+        const alto = this.posicion.dot(this.ejeAlto);
+        const lejos = Math.max(Math.abs(ancho), Math.abs(alto));
+        if (lejos < ALCANCE_PASILLO) {
+          const delCentro = lejos / ALCANCE_PASILLO;
+          const fondo = limitar((this.mitad - this.posicion.dot(this.ejeFondo)) / (2 * this.mitad), 0, 1);
+          const retardo =
+            (viaje.pasillo.retardoCentro * delCentro + viaje.pasillo.retardoFondo * fondo) / PESO_RETARDO;
+          const abierta = suavizar(limitar((pasillo - retardo * (1 - tramoPasillo)) / tramoPasillo, 0, 1));
+          if (abierta > 0) {
+            const nuevo = lejos + abierta * RADIO_PASILLO * (1 - delCentro);
+            let factor = nuevo / Math.max(lejos, RADIO_MINIMO) - 1;
+            let dirAncho = ancho;
+            let dirAlto = alto;
+            if (lejos < RADIO_MINIMO) {
+              // Sobre el eje: sale hacia un lado al azar.
+              dirAncho = Math.cos(azar * VUELTA) * nuevo;
+              dirAlto = Math.sin(azar * VUELTA) * nuevo;
+              factor = 1;
+            }
+            this.posicion.addScaledVector(this.ejeAncho, dirAncho * factor);
+            this.posicion.addScaledVector(this.ejeAlto, dirAlto * factor);
+            // Apretadas contra la pared: más chicas, para que no se encimen.
+            const apretar = (ALCANCE_PASILLO - RADIO_PASILLO) / ALCANCE_PASILLO;
+            escala *= 1 - abierta * (1 - apretar) * viaje.pasillo.achicar;
+          }
+        }
+      }
+
+      // Cerca de la cámara: se achica hasta desaparecer antes de atravesar la lente.
+      const aLaCamara = this.posicion.distanceTo(this.camaraLocal);
+      if (aLaCamara < CERCA_MAX) {
+        escala *= suavizar(limitar((aLaCamara - CERCA_MIN) / (CERCA_MAX - CERCA_MIN), 0, 1));
+      }
+
       // Pared: la pieza viaja a su celda. En S04 su capa vuelve al cubo cuando entra su paso.
       if (conPared) {
         const enCubo = 1 - suavizar(progresoLinea(estado.armado, this.capa[indice] ?? 0, armado.capas));
@@ -622,6 +692,11 @@ export class Cubo {
   usarEntorno(textura: Texture): void {
     this.material.envMap = textura;
     this.material.needsUpdate = true;
+  }
+
+  /** Fracción de los reflejos del estudio: adentro del cubo bajan. Cambia un uniforme, no el shader. */
+  fijarReflejos(fraccion: number): void {
+    this.material.envMapIntensity = material.envMapIntensity * fraccion;
   }
 
   soltar(): void {

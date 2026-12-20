@@ -183,17 +183,6 @@ export const cubo = {
     blanco: 0.6, // 0–1 · cuánto se aclara hacia blanco lo más brillante. 0 = solo acento
   },
 
-  recorrido: {
-    // Scroll del inicio, en pantallas (1 = alto de la ventana).
-    suavizado: 1.4, // 0,3–3 s · cuánto tarda en alcanzar al scroll, arrancando y frenando de a poco. Más = más suave, menos pegado
-    ease: 'power2.inOut', // curva GSAP de cada tramo. 'sine.inOut' más pareja, 'power3.inOut' más marcada
-    enfoque: [0.85, 0.05], // pantallas antes de que S02 quede fija: el cubo se achica y se calma
-    deja: [0.1, 0.9], // pantallas después de que S03 termina: la pared viaja al lugar del cubo de S04
-    // S03 no tiene tramo propio: dura lo que está fija (pared.largo) y sus fases van en pared.fases.
-    contacto: [0.8, 0.1], // pantallas antes de que S05 llegue arriba: el núcleo se enciende más
-    // El armado de S04 no tiene tramo propio: sigue a los pasos (ui.revelar.pasos), capa por paso.
-  },
-
   clic: {
     // Clic en el cubo armado: baja hasta S02. Con pausa o movimiento reducido, salta sin animar.
     duration: 1.8, // 0,6–3 s · duración del viaje
@@ -257,6 +246,77 @@ export const cubo = {
       desde: 0.5, // 0–1 · cuánto tiene que estar formada la pared para que corra V01
     },
   },
+
+  viaje: {
+    // Prueba "Entrar al cubo": el scroll lleva la cámara por adentro del cubo (escena/viaje.ts).
+    // Medidas en unidades de escena con el cubo de `lado` unidades, centrado en 0. La cámara del
+    // hero mira de frente (+z hacia la cámara).
+    lado: 8, // 4–12 · unidades · medida del cubo en la escena. La cámara del hero se aleja en proporción
+    scrub: 1, // 0,3–3 s · ScrollTrigger · cuánto tarda la cámara en alcanzar al scroll
+    // Puntos fijos de la cámara entre el hero y la salida. `en`: momento del scroll en que la cámara
+    // pasa por el punto: [escena, borde de la escena, altura de ese borde en la pantalla (0 arriba, 1 abajo)].
+    // `parada`: la cámara frena al llegar y arranca de a poco al irse.
+    puntos: [
+      { nombre: 'frente', en: ['enfoque', 'top', 0.7], posicion: [0, 0.4, 7.2], mira: [0, 0, 0], parada: false },
+      { nombre: 'adentro', en: ['enfoque', 'top', 0], posicion: [0, 0, 2.4], mira: [0, 0, -8], parada: true },
+      { nombre: 'nucleo', en: ['proyectos', 'top', 0], posicion: [0, 0, 0.9], mira: [0, 0, -8], parada: true },
+      { nombre: 'nucleoFin', en: ['proyectos', 'bottom', 1], posicion: [0, 0, 0.9], mira: [0, 0, -8], parada: true },
+      { nombre: 'proceso', en: ['proceso', 'top', 0], posicion: [0, 0, 0.3], mira: [0, 0, -8], parada: true },
+      { nombre: 'procesoFin', en: ['proceso', 'bottom', 1], posicion: [0, 0, -1.6], mira: [0, 0, -10], parada: true },
+      { nombre: 'salida', en: ['contacto', 'top', 0.75], posicion: [-0.8, 0.3, -6.8], mira: [-7, 0, -9], parada: false },
+    ],
+    rodeo: {
+      // S05: de la salida, la cámara gira alrededor del cubo hasta el plano del hero (cubo entero a la derecha).
+      lado: -1, // −1 por la izquierda, 1 por la derecha
+      puntos: 3, // 1–6 · puntos intermedios del giro. Más = arco más redondo
+      // Termina cuando el scroll llega al final (S05 es la última escena).
+    },
+    fases: {
+      // Tramos del viaje, como [punto, fracción hacia el siguiente]. Puntos: 'hero', los de arriba,
+      // 'rodeo1'… y 'fin'.
+      alinear: [['hero', 0], ['hero', 0.7]], // el cubo deja de girar y queda de frente a la cámara
+      pasillo: [['hero', 0.72], ['adentro', 0]], // se abre el pasillo
+      adentro: [['hero', 0.8], ['frente', 0.85]], // la luz pasa de la de afuera a la del núcleo
+      afuera: [['salida', 0], ['rodeo1', 0.5]], // vuelve la luz de afuera
+      cierre: [['salida', 0.4], ['fin', 0]], // el pasillo se cierra
+    },
+    pasillo: {
+      radio: 1.5, // 0,8–3 unidades · hueco del pasillo. La cámara necesita cerca.max libre alrededor
+      alcance: 4.4, // 2–6 unidades · hasta dónde se corren las piezas: de 0 a alcance pasan a radio–alcance
+      achicar: 0.5, // 0–1 · cuánto se achican las piezas apretadas contra la pared del pasillo
+      retardoCentro: 0.55, // 0–1 · peso de la distancia al eje en el retardo: el centro se abre primero
+      retardoFondo: 0.45, // 0–1 · peso de la profundidad: la cara de adelante se abre primero
+      tramo: 0.35, // 0,1–1 · lo que tarda cada pieza
+    },
+    cerca: {
+      // Piezas cerca de la cámara: se achican para no atravesar la lente.
+      max: 1.2, // unidades · empiezan a achicarse
+      min: 0.35, // unidades · ya en 0
+    },
+    mirada: {
+      grados: 3, // 0–8 ° · adentro, el cursor inclina la mirada
+      suavizado: 0.06, // 0,01–1 · por cuadro
+    },
+    adentro: {
+      // Luz adentro del cubo: sin sombra ni luz direccional, solo el núcleo y la niebla.
+      principal: 0, // 0–1 · fracción de la luz principal que queda
+      contraluz: 0.15, // 0–1 · fracción de la contraluz
+      ambiente: 0.6, // 0–1 · fracción del ambiente
+      reflejos: 0.35, // 0–1 · fracción de los reflejos del estudio
+      nucleo: 22, // 0–200 · intensidad de la luz del núcleo
+      distanciaNucleo: 10, // 0–40 unidades · alcance
+      nieblaNear: 2, // 0–20 unidades
+      nieblaFar: 13, // 0–40 unidades
+      nebulosa: 0, // 0–1 · cuánto queda de la nebulosa. Con la cámara en el núcleo, la tapa
+      fov: { computadora: 58, celular: 80 }, // 35–90 ° · más abierto adentro: se ven las dos paredes del pasillo. El celular es angosto: más
+      resolucion: 0.7, // 0,5–1 · fracción de la resolución adentro: las paredes llenan la pantalla y cuestan. 1 = igual que afuera
+      // Punto de fuga adentro, en fracción de la pantalla [x, y]. Afuera es el centro del lugar del cubo.
+      centro: { computadora: [0.6, 0.5], celular: [0.5, 0.36] },
+    },
+    contacto: {
+      nucleo: 1.2, // 0–3 · fracción que se suma al núcleo cuando el cubo queda entero en S05
+    },
+  },
 } as const;
 
 // ─── Escena ─────────────────────────────────────────────────────────────────
@@ -315,18 +375,6 @@ export const escena = {
       celular: 1024,
     },
     alcance: 7, // 2–15 · unidades · área que cubre. Más chica = más nítida
-  },
-
-  planos: {
-    // Cámara propia de S04 y S05, como planos distintos de un rodaje. Se mezcla con el scroll.
-    proceso: {
-      elevacion: -0.1, // −0,3–0,5 · S04: levemente desde abajo mientras el cubo se arma
-      distancia: 1, // 0,8–1,2 · veces la distancia normal
-    },
-    contacto: {
-      elevacion: 0.01, // −0,3–0,5 · S05: de frente
-      distancia: 0.95, // 0,8–1,2 · más cerca. Menos de 0,92 puede salirse de su lugar
-    },
   },
 
   camara: {
@@ -397,18 +445,24 @@ export const ui = {
     y: 24, // 8–48 px · recorrido de abajo hacia arriba
   },
   revelar: {
-    // Texto de S02 y S03: aparece de a una línea, atado al scroll (va y vuelve con él).
-    inicio: 'top 80%', // ScrollTrigger · cuando el borde de arriba de la escena toca el 80 % de la pantalla
-    fin: 'top 5%', // ScrollTrigger · cuando la escena está por quedar fija: ya se ve todo
-    y: 24, // 0–48 px · recorrido de abajo hacia arriba
-    solapamiento: 0.55, // 0–1 · cuánto se pisa una línea con la siguiente. 0 = de a una, 1 = todas juntas
+    // Texto de S02 a S05: cada línea visible aparece en orden con el scroll y se va en el mismo
+    // orden al dejar la escena (va y vuelve con él). Las reglas son de ScrollTrigger, sobre la escena.
+    inicio: 'top 80%', // el borde de arriba de la escena toca el 80 % de la pantalla: empieza la línea 1
+    fin: 'top 5%', // la escena está por quedar fija: ya se ve todo
+    salida: {
+      // Las escenas fijas (S02, S03 y S04) se vacían antes de soltarse. S05, la última, no.
+      inicio: 'bottom 175%', // falta tres cuartos de pantalla para que la escena se suelte
+      fin: 'bottom 105%', // ya no queda ninguna línea
+    },
+    y: 24, // 0–48 px · recorrido de abajo hacia arriba al entrar, y hacia arriba al irse
+    solapamiento: 0.35, // 0–1 · cuánto se pisa una línea con la siguiente. 0 = de a una, 1 = todas juntas
     pasos: {
-      // Pasos de S04: entran de a uno mientras la escena está fija, y cada uno arma una capa del cubo.
-      inicio: 'top top', // ScrollTrigger · S04 queda fija
-      fin: 'bottom bottom', // ScrollTrigger · S04 deja de estar fija
+      // Pasos de S04: entran de a uno mientras la escena está fija.
+      inicio: 'top top', // S04 queda fija
+      fin: 'bottom 185%', // el último paso entra antes de que empiece la salida
     },
     ease: 'power2.inOut', // curva GSAP de cada línea
-    scrub: 0.6, // true · 0–2 s · cuánto tarda en alcanzar al scroll
+    scrub: true, // true = pegado al scroll · 0–2 s = cuánto tarda en alcanzarlo
   },
   cursor: {
     // Cursor propio: un cuadrado como una pieza. Solo con mouse y con movimiento.
