@@ -16,11 +16,12 @@ import { ImagenProyecto, recorteImagen } from './pared';
 import { Nebulosa } from './nebulosa';
 import { Grilla } from './grilla';
 import { Chispas } from './chispas';
+import { Universo } from './universo';
 import { cubo, escena as controlesEscena } from '../config/controles';
 import { Escena, ESCALA_CUBO, type Zona } from './escena';
 import { Viaje, type FasesViaje } from './viaje';
 import { alCambiarMovimiento, esFundido, estaQuieto } from '../lib/movimiento';
-import { luces as lucesIdeas } from '../lib/luces';
+import { capas as capasPasos, luces as lucesIdeas } from '../lib/luces';
 
 const {
   piezas,
@@ -75,6 +76,7 @@ const DURACION_CARGA_MS = controlesCarga.duracion * 1000;
 const VUELTA_CARGA_MS = controlesCarga.vuelta * 1000;
 const VUELTA_MEMORIA_MS = controlesMemoria.vuelta * 1000;
 const FUNDIDO_LUZ_MS = luzCursor.fundido * 1000;
+const FUNDIDO_PLANO_MS = controlesViaje.quieto.fundido * 1000;
 /** Cuánto se corre el centro del giroscopio hacia la posición actual, por lectura: el teléfono se recentra solo. */
 const RECENTRAR_GIROSCOPIO = 0.002;
 /** Debajo de esta carga, soltar es un clic y no un estallido. */
@@ -172,6 +174,7 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
   let cuboMalla: Cubo;
   let imagenProyecto: ImagenProyecto;
   let nebulosa: Nebulosa;
+  let universo: Universo;
   // Grilla y chispas solo con mouse: en el celular no hay cursor que las muestre.
   let grilla: Grilla | null = null;
   let chispas: Chispas | null = null;
@@ -192,6 +195,8 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
     );
     cuboMalla.usarEntorno(escena.entorno);
     nebulosa = new Nebulosa();
+    universo = new Universo(esComputadora);
+    escena.agregar(universo.grupo);
     escena.agregarEnCubo(cuboMalla.grupo);
     escena.agregarEnCubo(nebulosa.grupo);
     if (conCursor) {
@@ -252,6 +257,10 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
   const esquina = new Vector3();
   const enPantalla = new Vector2();
   const valoresLuces = lucesIdeas.map(() => 0);
+  const valoresCapas = capasPasos.map(() => 0);
+  // Movimiento reducido: el plano fijo que se ve (avance en la curva) y si está en un fundido.
+  let planoMostrado = -1;
+  let cambiandoPlano = false;
   const posicionNucleo = new Vector3();
   let inclinacion = INCLINACION_INICIAL;
   let rotacion = ROTACION_INICIAL;
@@ -315,6 +324,7 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
     pared: 0,
     paredDeja: 0,
     luces: valoresLuces,
+    capas: valoresCapas,
     neutro: 0,
     fundido: false,
     ubicacionPared,
@@ -546,7 +556,8 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
     // Movimiento reducido: la pared se arma igual con el scroll, pero fundida, sin arco ni giros.
     const fundido = esFundido();
 
-    avanceViaje = viaje.avance(recorrido.scroll);
+    avanceViaje = fundido ? avanceQuieto() : viaje.avance(recorrido.scroll);
+    if (!fundido && planoMostrado >= 0) soltarPlanos();
     const fasesCamara = viaje.fases(avanceViaje, recorrido.scroll, fasesViaje);
     const libre = 1 - fasesCamara.alinear;
     avanzar(dtMs, quieto, fasesCamara.alinear);
@@ -561,6 +572,9 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
     estadoCubo.paredDeja = fasesCamara.deja;
     lucesIdeas.forEach((luz, orden) => {
       valoresLuces[orden] = luz.valor;
+    });
+    capasPasos.forEach((capa, orden) => {
+      valoresCapas[orden] = capa.valor;
     });
     estadoCubo.neutro = controlesViaje.adentro.neutro * fasesCamara.adentro;
     estadoCubo.pasillo = fasesCamara.pasillo;
@@ -583,6 +597,16 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
     const nebulosaAdentro = 1 + (controlesViaje.adentro.nebulosa - 1) * fasesCamara.adentro;
     nebulosa.actualizar(segundos, (1 - fases.forma) * nebulosaAdentro, escena.orientacionCamara, extraNebulosa);
     chispas?.actualizar(segundos, interior, escena.escalaPuntos * ESCALA_CUBO);
+    universo.actualizar(
+      segundos,
+      interpolar(1, controlesViaje.universo.adentro, fasesCamara.adentro),
+      escena.escalaPuntos,
+      escena.pixeles,
+    );
+    escena.fijarHumo(
+      interpolar(controlesViaje.humo.afuera, controlesViaje.humo.adentro, fasesCamara.adentro),
+      segundos,
+    );
 
     // Núcleo: en el centro del cubo. Adentro, más fuerte y con más alcance.
     const enCubo =
@@ -621,6 +645,40 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
       imagenProyecto.reproduciendo;
     if (sigue && !document.hidden) cuadro = requestAnimationFrame(dibujarCuadro);
     else anterior = 0;
+  };
+
+  /**
+   * Movimiento reducido: sin viaje. Un plano fijo por escena; al cambiar de escena, el canvas se
+   * apaga, cambia el plano y vuelve. Devuelve el avance del plano que se ve.
+   */
+  const avanceQuieto = (): number => {
+    const plano = viaje.plano(window.scrollY);
+    if (planoMostrado < 0) planoMostrado = plano;
+    if (plano !== planoMostrado && !cambiandoPlano) {
+      cambiandoPlano = true;
+      canvas.style.transition = `opacity ${FUNDIDO_PLANO_MS}ms linear`;
+      canvas.style.opacity = '0';
+      window.setTimeout(() => {
+        if (!cambiandoPlano) return;
+        planoMostrado = viaje.plano(window.scrollY);
+        canvas.style.opacity = '1';
+        pedirCuadro();
+        window.setTimeout(() => {
+          cambiandoPlano = false;
+          // Si mientras volvía se pasó a otra escena, cambia de nuevo.
+          pedirCuadro();
+        }, FUNDIDO_PLANO_MS);
+      }, FUNDIDO_PLANO_MS);
+    }
+    return planoMostrado;
+  };
+
+  /** Al reanudar el movimiento, la cámara vuelve a seguir el scroll. */
+  const soltarPlanos = (): void => {
+    planoMostrado = -1;
+    cambiandoPlano = false;
+    canvas.style.removeProperty('transition');
+    canvas.style.removeProperty('opacity');
   };
 
   function pedirCuadro(): void {
@@ -922,6 +980,7 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
       dejarDeEscucharMovimiento();
       imagenProyecto.soltar();
       nebulosa.soltar();
+      universo.soltar();
       grilla?.soltar();
       chispas?.soltar();
       cuboMalla.soltar();

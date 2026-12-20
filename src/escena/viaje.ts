@@ -242,6 +242,20 @@ export class Viaje {
     return destino;
   }
 
+  /**
+   * Movimiento reducido: el plano fijo de la escena que se ve (cubo.viaje.quieto), como avance en
+   * la curva. Pasa al siguiente cuando su marca está a `umbral` de pantalla.
+   */
+  plano(scroll: number): number {
+    const umbral = viaje.quieto.umbral * window.innerHeight;
+    let elegido = 0;
+    for (const nombre of viaje.quieto.planos) {
+      const indice = this.indice(nombre);
+      if (scroll >= (this.marcas[indice] ?? 0) - umbral) elegido = indice;
+    }
+    return elegido;
+  }
+
   /** El viaje en el hero: el cubo se puede arrastrar y reacciona al cursor. */
   enHero(avance: number): boolean {
     return this.fase('alinear', avance) < 0.02;

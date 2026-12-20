@@ -4,6 +4,8 @@
 
 ## Ahora
 
+Prueba 'Entrar al cubo' en la rama prueba/entrar-al-cubo, pendiente de aprobación
+
 **Auditoría del 2026-12-19** (`docs/auditoria-2026-12-19/AUDITORIA.md`) y prototipo nuevo de S03 (`prototipos/apertura-pared/`). Se lleva al sitio en dos bloques.
 
 **Bloque 1, hecho (sin commit):** S03 es una apertura en pared. El cubo (12 × 12 × 12 en computadora, 8 × 8 × 8 en celular) se aplana en una pared de 32 × 18 × 3 o 16 × 8 × 4, cada pieza gira y muestra su parte de A01/V01, y se cierra en una imagen limpia. S03 queda fija 440vh con el texto a la izquierda. En S04 la pared vuelve a ser cubo, una capa por paso. S02 en calma: cubo entero al 70 %, a la derecha, texto en columnas 1 a 6. Se sacó la miniatura plana (`escena/miniatura.ts`), el anillo alrededor del texto, el hueco y el recorte. Bloom bajado 40 %. Código nuevo en `escena/pared.ts`; valores en `cubo.pared` de `controles.ts`.

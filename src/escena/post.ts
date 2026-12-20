@@ -1,6 +1,8 @@
 /**
- * Efectos sobre la imagen dibujada: bloom, viñeta y grano.
- * Orden: escena → bloom (en HDR, antes del mapeo de tono) → tono y sRGB → viñeta y grano.
+ * Efectos sobre la imagen dibujada: bloom, humo detrás del texto, viñeta y grano.
+ * Orden: escena → bloom (en HDR, antes del mapeo de tono) → tono y sRGB → humo, viñeta y grano.
+ * El humo oscurece la columna del texto con un borde de nube (cubo.viaje.humo): va en la misma
+ * pasada que la viñeta, sin otra pasada de pantalla completa.
  */
 import {
   HalfFloatType,
@@ -15,9 +17,11 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { escena as controlesEscena } from '../config/controles';
+import { cubo, escena as controlesEscena } from '../config/controles';
+import { pedirRuido, soltarRuido } from './ruido';
 
 const { post, render } = controlesEscena;
+const { humo } = cubo.viaje;
 
 /** Muestras de antialias del render target: el del canvas no sirve al dibujar en una textura. */
 const MUESTRAS_ANTIALIAS = 4;
@@ -29,6 +33,17 @@ const vinetaYGrano = {
     uDarkness: { value: post.vineta.darkness },
     uGrano: { value: post.grano.opacity },
     uTiempo: { value: 0 },
+    uHumo: { value: 0 },
+    uHumoTiempo: { value: 0 },
+    // De la posición en la pantalla (x, y de 0 a 1, y hacia arriba) a la distancia al borde del texto.
+    uHumoEje: { value: [1, 0, 0] },
+    uHumoBorde: { value: 0.5 },
+    uHumoSuave: { value: humo.suave },
+    uHumoOndas: { value: humo.ondas },
+    uHumoEscala: { value: humo.escala },
+    uHumoTextura: { value: humo.textura },
+    uAspecto: { value: 1 },
+    uRuido: { value: null },
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -43,20 +58,44 @@ const vinetaYGrano = {
     uniform float uDarkness;
     uniform float uGrano;
     uniform float uTiempo;
+    uniform float uHumo;
+    uniform float uHumoTiempo;
+    uniform vec3 uHumoEje;
+    uniform float uHumoBorde;
+    uniform float uHumoSuave;
+    uniform float uHumoOndas;
+    uniform float uHumoEscala;
+    uniform float uHumoTextura;
+    uniform float uAspecto;
+    uniform sampler2D uRuido;
     varying vec2 vUv;
 
     float azar(vec2 p) {
       return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
     }
 
+    // Ruido de nubes precalculado (ruido.ts): una lectura en lugar de varias capas por píxel.
+    float volutas(vec2 p) {
+      return texture2D(uRuido, p * 0.25).r;
+    }
+
     void main() {
       vec4 color = texture2D(tDiffuse, vUv);
+      // Humo detrás del texto: oscuro, con el borde ondulado por el ruido y algo de textura adentro.
+      if (uHumo > 0.0) {
+        vec2 q = vec2(vUv.x * uAspecto, vUv.y) * uHumoEscala;
+        float nube = volutas(q + vec2(uHumoTiempo, -uHumoTiempo * 0.6) + volutas(q * 0.7 - uHumoTiempo));
+        float lugar = dot(vec3(vUv, 1.0), uHumoEje) + (nube - 0.5) * 2.0 * uHumoOndas;
+        float dentro = 1.0 - smoothstep(uHumoBorde - uHumoSuave, uHumoBorde + uHumoSuave, lugar);
+        float espesor = 1.0 - uHumoTextura * (1.0 - nube);
+        color.rgb *= 1.0 - uHumo * dentro * espesor;
+      }
       // Viñeta: se mezcla hacia oscuro con la distancia al centro.
       vec2 desde = (vUv - 0.5) * uOffset;
       color.rgb = mix(color.rgb, vec3(1.0 - uDarkness), dot(desde, desde));
       // Grano centrado en cero: no aclara ni oscurece el promedio.
-      float ruido = azar(gl_FragCoord.xy + fract(uTiempo) * 97.0) - 0.5;
-      color.rgb += ruido * uGrano;
+      float grano = azar(gl_FragCoord.xy + fract(uTiempo) * 97.0) - 0.5;
+      color.rgb += grano * uGrano;
       gl_FragColor = vec4(max(color.rgb, 0.0), color.a);
     }
   `,
@@ -88,6 +127,8 @@ export class Post {
 
     this.compositor.addPass(new OutputPass());
     this.terminacion = new ShaderPass(vinetaYGrano);
+    const ruido = this.terminacion.uniforms['uRuido'];
+    if (ruido) ruido.value = pedirRuido();
     this.compositor.addPass(this.terminacion);
   }
 
@@ -95,6 +136,24 @@ export class Post {
   ajustar(ancho: number, alto: number, pixeles: number): void {
     this.compositor.setPixelRatio(pixeles);
     this.compositor.setSize(ancho, alto);
+  }
+
+  /**
+   * Humo detrás del texto. `intensidad` de 0 a 1; `segundos` lo mueve (quieto, no cambia).
+   * En computadora el texto está a la izquierda; en el celular, abajo.
+   */
+  fijarHumo(intensidad: number, segundos: number, esComputadora: boolean, aspecto: number): void {
+    const uniformes = this.terminacion.uniforms;
+    const fijar = (nombre: string, valor: unknown): void => {
+      const uniforme = uniformes[nombre];
+      if (uniforme) uniforme.value = valor;
+    };
+    fijar('uHumo', intensidad);
+    fijar('uHumoTiempo', segundos * humo.velocidad);
+    // Distancia desde el borde del texto: desde la izquierda en computadora, desde abajo en el celular.
+    fijar('uHumoEje', esComputadora ? [1, 0, 0] : [0, 1, 0]);
+    fijar('uHumoBorde', esComputadora ? humo.borde.computadora : humo.borde.celular);
+    fijar('uAspecto', aspecto);
   }
 
   /** `segundos` mueve el grano. Con el mismo valor, el grano queda quieto. */
@@ -107,6 +166,7 @@ export class Post {
   soltar(): void {
     this.bloom?.dispose();
     this.terminacion.dispose();
+    soltarRuido();
     this.compositor.dispose();
   }
 }

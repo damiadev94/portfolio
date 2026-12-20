@@ -455,6 +455,11 @@ export class Escena {
     return destino.length();
   }
 
+  /** Humo detrás del texto (cubo.viaje.humo), de 0 a 1. `segundos` lo mueve: quieto, no cambia. */
+  fijarHumo(intensidad: number, segundos: number): void {
+    this.post.fijarHumo(intensidad, segundos, this.esComputadora, this.ancho / Math.max(1, this.alto));
+  }
+
   /** `segundos` mueve el grano: con el mismo valor queda quieto. */
   dibujar(segundos: number): void {
     this.post.dibujar(segundos);

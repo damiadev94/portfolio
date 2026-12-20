@@ -54,6 +54,9 @@ const ALCANCE_PASILLO = Math.max(RADIO_PASILLO + 1e-3, viaje.pasillo.alcance * A
 const CERCA_MAX = viaje.cerca.max * A_LOCAL;
 const CERCA_MIN = Math.min(CERCA_MAX - 1e-3, viaje.cerca.min * A_LOCAL);
 const PESO_RETARDO = viaje.pasillo.retardoCentro + viaje.pasillo.retardoFondo;
+const ARCO_CAPA = viaje.capas.arco * A_LOCAL;
+/** Profundidad de la cámara de S04 al llegar ('proceso'), en unidades de escena: las capas van delante. */
+const Z_PROCESO = viaje.puntos.find((punto) => punto.nombre === 'proceso')?.posicion[2] ?? 0;
 /** De unidades del cubo a unidades de escena. */
 const A_ESCENA = viaje.lado / piezas.lado;
 /** Las luces de S02 cambian poco: debajo de esta diferencia no se sube el atributo de nuevo. */
@@ -142,6 +145,8 @@ export interface EstadoCubo {
   paredDeja: number;
   /** De 0 a 1, una por idea de S02: cuánto está encendida su franja. */
   luces: readonly number[];
+  /** De 0 a 1, una por paso de S04: cuánto está abierta su capa. */
+  capas: readonly number[];
   /** De 0 a 1: adentro, las piezas pierden el acento y quedan metal. */
   neutro: number;
   /** Movimiento reducido: la pared se funde pieza por pieza, sin arco ni giros. */
@@ -201,15 +206,23 @@ export class Cubo {
   private readonly columnasPared: number;
   private readonly filasPared: number;
   /** Lugares de la pared y franjas de S02 para cada cara que puede quedar de frente (cuartos de vuelta). */
-  private readonly caras: ({ lugares: LugaresPared; franja: Int8Array } | null)[] = [null, null, null, null];
+  private readonly caras: ({ lugares: LugaresPared; franja: Int8Array; capa: Int8Array } | null)[] = [
+    null,
+    null,
+    null,
+    null,
+  ];
   private cara = -1;
   private lugares: LugaresPared;
   private franja: Int8Array;
+  /** Capa de S04 (paso) de cada pieza; −1 si no es parte de una puerta. */
+  private capa: Int8Array;
   /** aImg: columna / columnas, fila / filas y si muestra la imagen (solo las de la pared). */
   private readonly atributoImagen: InstancedBufferAttribute;
   /** aGlow: luz propia de S02. */
   private readonly atributoLuz: InstancedBufferAttribute;
-  private readonly lucesAplicadas = [-1, -1, -1];
+  /** Valores de luces y capas del último atributo subido. */
+  private readonly lucesAplicadas: number[] = [];
   private readonly uniformes: UniformesPared;
   private readonly tamanoPieza: number;
   private readonly fases: FasesPared = { aplanado: 0, giro: 0, cierre: 0, forma: 0, deja: 0 };
@@ -368,6 +381,7 @@ export class Cubo {
       retardoGiro: new Float32Array(this.cantidad),
     };
     this.franja = new Int8Array(this.cantidad).fill(-1);
+    this.capa = new Int8Array(this.cantidad).fill(-1);
     this.atributoImagen = new InstancedBufferAttribute(new Float32Array(this.cantidad * 3), 3);
     this.atributoImagen.setUsage(DynamicDrawUsage);
     this.geometria.setAttribute('aImg', this.atributoImagen);
@@ -416,11 +430,13 @@ export class Cubo {
       elegida = {
         lugares: asignarPared(enEscena, origen, this.columnasPared, this.filasPared, celda, this.separacion * A_ESCENA),
         franja,
+        capa: this.armarCapas(enEscena),
       };
       this.caras[cara] = elegida;
     }
     this.lugares = elegida.lugares;
     this.franja = elegida.franja;
+    this.capa = elegida.capa;
     const datos = this.atributoImagen.array as Float32Array;
     for (let n = 0; n < this.cantidad; n++) {
       const columna = this.lugares.columna[n] ?? FUERA_DE_PARED;
@@ -430,21 +446,68 @@ export class Cubo {
       datos[n * 3 + 2] = enPared ? 1 : 0;
     }
     this.atributoImagen.needsUpdate = true;
-    this.lucesAplicadas.fill(-1);
+    this.lucesAplicadas.length = 0;
   }
 
-  /** Luz propia de S02: cada pieza de una franja toma el valor de su idea. */
-  private actualizarLuces(luces: readonly number[]): void {
-    const cambio = luces.some((valor, orden) => Math.abs(valor - (this.lucesAplicadas[orden] ?? -1)) > CAMBIO_LUZ);
+  /**
+   * Puertas de S04: las capas de piezas delante de la cámara de 'proceso', de la más cercana a la
+   * más lejana, una por paso. Solo las piezas cerca del eje (las que tapan el pasillo).
+   * Si hay menos capas que pasos, las primeras se parten en dos hojas (izquierda y derecha), una por paso.
+   * @param enEscena posición de reposo de cada pieza en la escena, con la cara de frente.
+   */
+  private armarCapas(enEscena: Float32Array): Int8Array {
+    const capa = new Int8Array(this.cantidad).fill(-1);
+    const { cantidad, radio, delante } = viaje.capas;
+    const paso = this.separacion * A_ESCENA;
+    // Número de capa de piezas a lo largo de z: 0 es la de atrás.
+    const capaDe = (z: number): number => Math.round((z + this.mitad * A_ESCENA) / paso);
+    // Profundidades de las capas de piezas delante de la cámara, de la más cercana a la más lejana.
+    const profundidades = new Set<number>();
+    for (let n = 0; n < this.cantidad; n++) {
+      const z = enEscena[n * 3 + 2] ?? 0;
+      if (z < Z_PROCESO - delante) profundidades.add(capaDe(z));
+    }
+    const capasDelante = [...profundidades].sort((a, b) => b - a);
+    // Puertas: [capa de piezas, lado] (0 las dos hojas, −1 solo la izquierda, 1 solo la derecha).
+    const partidas = Math.max(0, cantidad - capasDelante.length);
+    const puertas: [number, number][] = [];
+    for (const [orden, profundidad] of capasDelante.entries()) {
+      if (puertas.length >= cantidad) break;
+      if (orden < partidas) puertas.push([profundidad, -1], [profundidad, 1]);
+      else puertas.push([profundidad, 0]);
+    }
+    for (let n = 0; n < this.cantidad; n++) {
+      const x = enEscena[n * 3] ?? 0;
+      const y = enEscena[n * 3 + 1] ?? 0;
+      if (Math.max(Math.abs(x), Math.abs(y)) > radio) continue;
+      const profundidad = capaDe(enEscena[n * 3 + 2] ?? 0);
+      const lado = x < 0 ? -1 : 1;
+      const orden = puertas.findIndex(([capaPuerta, ladoPuerta]) => capaPuerta === profundidad && (ladoPuerta === 0 || ladoPuerta === lado));
+      if (orden >= 0) capa[n] = orden;
+    }
+    return capa;
+  }
+
+  /**
+   * Luz propia: cada pieza de una franja de S02 toma el valor de su idea; cada pieza de una capa de
+   * S04, el de su paso (abierta, queda encendida).
+   */
+  private actualizarLuces(luces: readonly number[], capas: readonly number[]): void {
+    const valores = [...luces, ...capas];
+    const cambio = valores.some((valor, orden) => Math.abs(valor - (this.lucesAplicadas[orden] ?? -1)) > CAMBIO_LUZ);
     if (!cambio) return;
-    luces.forEach((valor, orden) => {
+    valores.forEach((valor, orden) => {
       this.lucesAplicadas[orden] = valor;
     });
     const datos = this.atributoLuz.array as Float32Array;
     for (let n = 0; n < this.cantidad; n++) {
       const franja = this.franja[n] ?? -1;
+      const capa = this.capa[n] ?? -1;
       // Cada pieza un poco distinta: no se encienden como un bloque.
-      datos[n] = franja < 0 ? 0 : suavizar(luces[franja] ?? 0) * (0.55 + 0.45 * (this.azarLuz[n] ?? 0));
+      const variacion = 0.55 + 0.45 * (this.azarLuz[n] ?? 0);
+      const deFranja = franja < 0 ? 0 : suavizar(luces[franja] ?? 0) * variacion;
+      const deCapa = capa < 0 ? 0 : suavizar(capas[capa] ?? 0) * viaje.capas.luz * variacion;
+      datos[n] = Math.max(deFranja, deCapa);
     }
     this.atributoLuz.needsUpdate = true;
   }
@@ -521,7 +584,7 @@ export class Cubo {
     if (conPasillo) {
       const cara = ((Math.round(this.grupo.rotation.y / CUARTO_DE_VUELTA) % 4) + 4) % 4;
       this.usarCara(cara, ubicacion.origen, ubicacion.celda);
-      this.actualizarLuces(estado.luces);
+      this.actualizarLuces(estado.luces, estado.capas);
     }
     // Con movimiento reducido la imagen aparece con las piezas, que ya llegan de frente.
     // Al desarmarse antes de S04, las piezas dejan de mostrar la imagen.
@@ -665,7 +728,20 @@ export class Cubo {
           const fondo = limitar((this.mitad - this.posicion.dot(this.ejeFondo)) / (2 * this.mitad), 0, 1);
           const retardo =
             (viaje.pasillo.retardoCentro * delCentro + viaje.pasillo.retardoFondo * fondo) / PESO_RETARDO;
-          const abierta = suavizar(limitar((pasillo - retardo * (1 - tramoPasillo)) / tramoPasillo, 0, 1));
+          let abierta = suavizar(limitar((pasillo - retardo * (1 - tramoPasillo)) / tramoPasillo, 0, 1));
+          // Puertas de S04: se cierran cuando la pared de S03 vuelve y se abren con su paso.
+          const capa = this.capa[indice] ?? -1;
+          if (capa >= 0 && fases.deja > 0) {
+            const puerta = 1 - fases.deja * (1 - suavizar(estado.capas[capa] ?? 0));
+            abierta *= puerta;
+            if (puerta < 1) {
+              // Como hojas de una puerta: giran sobre su eje vertical y se van hacia el fondo y vuelven.
+              const lado = ancho < 0 ? -1 : 1;
+              this.posicion.addScaledVector(this.ejeFondo, -Math.sin(Math.PI * puerta) * ARCO_CAPA * (0.6 + 0.4 * azar));
+              this.giroPared.setFromAxisAngle(this.ejeAlto, lado * CUARTO_DE_VUELTA * puerta);
+              rotacion = this.rotacion.copy(rotacion).premultiply(this.giroPared);
+            }
+          }
           if (abierta > 0) {
             const nuevo = lejos + abierta * RADIO_PASILLO * (1 - delCentro);
             let factor = nuevo / Math.max(lejos, RADIO_MINIMO) - 1;

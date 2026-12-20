@@ -24,8 +24,8 @@ const pasos = [
       <h2 id="titulo-proceso" data-revela>Cada etapa se aprueba <em>antes de la siguiente</em></h2>
       <ol data-revela-pasos>
         {
-          pasos.map(({ titulo, texto }) => (
-            <li data-revela>
+          pasos.map(({ titulo, texto }, orden) => (
+            <li data-revela data-capa={orden}>
               <strong>{titulo}</strong> {texto}
             </li>
           ))

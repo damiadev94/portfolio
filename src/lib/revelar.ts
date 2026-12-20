@@ -6,6 +6,7 @@
  * Las etiquetas, enlaces y botones cuentan como una línea.
  * Los que están dentro de [data-revela-pasos] (S04) entran de a uno mientras la escena está fija.
  * Los que tienen [data-enciende="n"] (las ideas de S02) encienden con su línea la franja n del cubo.
+ * Los que tienen [data-capa="n"] (los pasos de S04) abren con su línea la capa n; al irse, queda abierta.
  * Quieto (pausa o movimiento reducido), todo queda visible y sin moverse.
  * Se carga con GSAP, después del primer cuadro. Sin JS, el texto se ve desde el principio.
  */
@@ -14,7 +15,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { SplitText } from 'gsap/SplitText';
 import { ui } from '../config/controles';
 import { alCambiarMovimiento, estaQuieto } from './movimiento';
-import { fijarLuces, luces } from './luces';
+import { capas, fijarLuces, luces } from './luces';
 
 const { revelar } = ui;
 /** Se parten en líneas: lo demás (etiquetas, enlaces, botones) es una sola línea. */
@@ -103,6 +104,15 @@ export function revelarConScroll(): () => void {
         desde + orden * duracion * avance,
       );
       const luz = luces[Number(elemento.closest<HTMLElement>('[data-enciende]')?.dataset.enciende)];
+      const capa = entra ? capas[Number(elemento.closest<HTMLElement>('[data-capa]')?.dataset.capa)] : undefined;
+      if (capa) {
+        linea.fromTo(
+          capa,
+          { valor: 0 },
+          { valor: 1, ease: 'none', duration: duracion, immediateRender: true },
+          desde + orden * duracion * avance,
+        );
+      }
       if (luz) {
         linea.fromTo(
           luz,

@@ -259,7 +259,7 @@ export const cubo = {
       { nombre: 'nucleo', en: ['proyectos', 'top', 0], posicion: [0, 0, 0.9], mira: [0, 0, -8], parada: true },
       { nombre: 'nucleoFin', en: ['proyectos', 'bottom', 1], posicion: [0, 0, 0.9], mira: [0, 0, -8], parada: true },
       { nombre: 'proceso', en: ['proceso', 'top', 0], posicion: [0, 0, 0.3], mira: [0, 0, -8], parada: true },
-      { nombre: 'procesoFin', en: ['proceso', 'bottom', 1], posicion: [0, 0, -1.6], mira: [0, 0, -10], parada: true },
+      { nombre: 'procesoFin', en: ['proceso', 'bottom', 1.85], posicion: [0, 0, -3.6], mira: [0, 0, -12], parada: true },
       { nombre: 'salida', en: ['contacto', 'top', 0.75], posicion: [-0.8, 0.3, -6.8], mira: [-7, 0, -9], parada: false },
     ],
     rodeo: {
@@ -329,6 +329,68 @@ export const cubo = {
       proporcion: 0.5, // 0–1 · cuántas de esas se encienden. Menos = más salteado
       intensidad: 1.1, // 0–2 · luz propia del acento. Hasta ~1,6 no pasa el umbral del bloom: parece luz y no neón
       desdeX: -0.3, // unidades · solo las piezas a la derecha de esto: las de detrás del texto no se encienden
+    },
+    capas: {
+      // S04: cinco capas cruzan el pasillo, una por paso: las capas de piezas delante de la cámara de
+      // 'proceso'. Se cierran cuando la pared de S03 vuelve a su lugar y cada una se abre como una
+      // puerta (dos hojas) cuando entra su paso. Abiertas, quedan encendidas.
+      // Si el cubo tiene menos capas delante (celular), las primeras abren una hoja por paso.
+      cantidad: 5, // pasos de S04
+      radio: 1.9, // unidades · las piezas de la capa hasta esta distancia del eje forman la puerta
+      delante: 1.2, // unidades · la primera capa está al menos así de lejos delante de la cámara de 'proceso'. La última es la cara de atrás
+      arco: 0.9, // unidades · al abrirse, las hojas se van hacia el fondo y vuelven
+      luz: 0.8, // 0–1,4 · luz propia de una capa abierta, en fracción de la de S02 (luces.intensidad)
+    },
+    humo: {
+      // Humo oscuro detrás del texto, sobre la imagen del canvas: las piezas nunca compiten con la letra.
+      // Ocupa la columna del texto (izquierda en computadora, abajo en el celular) con un borde de nube.
+      afuera: 0.45, // 0–1 · cuánto oscurece en el hero y en S05
+      adentro: 0.94, // 0–1 · cuánto oscurece adentro del cubo
+      borde: { computadora: 0.52, celular: 0.66 }, // 0–1 · fracción de la pantalla hasta donde llega (desde la izquierda o desde abajo)
+      suave: 0.22, // 0,05–0,5 · ancho del borde, en fracción de la pantalla
+      ondas: 0.12, // 0–0,3 · cuánto se ondula el borde con el ruido
+      escala: 2.6, // 0,5–8 · tamaño de las volutas. Más = más chicas
+      textura: 0.3, // 0–1 · variación de la oscuridad adentro del humo. 0 = parejo
+      velocidad: 0.02, // 0–0,2 · cuánto se mueve por segundo. Quieto, no se mueve
+    },
+    universo: {
+      // Fondo con profundidad: nebulosas lejanas, piezas sueltas desenfocadas y polvo.
+      // Todo lejos del cubo y sin niebla: se mueve menos que el cubo al moverse la cámara.
+      adentro: 0.8, // 0–1 · cuánto se ve adentro del cubo (por el final del pasillo)
+      nebulosas: {
+        cantidad: 6, // 0–10
+        distancia: [70, 130], // unidades · de la cámara del hero
+        tamano: [60, 120], // unidades · lado de cada nube
+        colores: ['#55716c', '#3b5566', '#36dcc0'], // hex · gris verdoso, gris azulado y apenas acento
+        acento: 0.18, // 0–1 · cuánto del último color (el acento) entra en cada nube
+        intensidad: 3, // 0–5 · sin pasar el umbral del bloom: luz tenue, no neón
+        escala: 2.2, // 0,5–6 · tamaño de las volutas. Más = más chicas
+        contraste: 0.35, // 0–1 · más = más huecos oscuros
+        velocidad: 0.01, // 0–0,1 · por segundo
+      },
+      piezas: {
+        cantidad: { computadora: 90, celular: 45 },
+        distancia: [24, 95], // unidades · del centro
+        tamano: [1.6, 5], // unidades · lado
+        desenfoque: [0.15, 0.7], // 0–1 · borde borroso, de la más cercana a la más lejana
+        brillo: [0.05, 0.16], // 0–1 · color de las piezas: apenas más claras que el fondo
+        acento: 0.08, // 0–1 · fracción de piezas con un poco de acento
+        giro: 2, // ° por segundo · giran despacio
+      },
+      polvo: {
+        cantidad: { computadora: 600, celular: 240 },
+        distancia: [3, 45], // unidades · del centro
+        tamano: [1, 2.6], // píxeles a distancia 10
+        brillo: 0.35, // 0–1
+        deriva: 0.15, // unidades por segundo · se mueve despacio
+      },
+    },
+    quieto: {
+      // Movimiento reducido: sin viaje de cámara. Un plano fijo por escena y un fundido entre planos.
+      // Cada plano es un punto del viaje; se pasa al siguiente cuando su escena llega a `umbral` de la pantalla.
+      planos: ['hero', 'adentro', 'nucleo', 'proceso', 'fin'],
+      umbral: 0.5, // 0–1 · fracción de la pantalla antes de la marca del punto
+      fundido: 0.35, // 0,1–1 s · lo que tarda en apagarse y volver
     },
   },
 } as const;
