@@ -7,6 +7,7 @@ import {
   CanvasTexture,
   Color,
   DynamicDrawUsage,
+  InstancedBufferAttribute,
   Euler,
   Group,
   InstancedMesh,
@@ -22,6 +23,15 @@ import {
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { cubo as controlesCubo } from '../config/controles';
 import { progresoLinea } from '../lib/pasos';
+import {
+  asignarPared,
+  crearUniformesPared,
+  fasesPared,
+  sumarImagen,
+  type FasesPared,
+  type LugaresPared,
+  type UniformesPared,
+} from './pared';
 
 const {
   piezas,
@@ -29,7 +39,6 @@ const {
   nucleo,
   respiracion,
   entrada,
-  apertura,
   cursor,
   vibracion,
   memoria,
@@ -37,19 +46,18 @@ const {
   orbita,
   enfoque,
   armado,
+  pared,
 } = controlesCubo;
 const VUELTA = Math.PI * 2;
 const RADIANES = Math.PI / 180;
-const GIRO_X = apertura.giro[0] * RADIANES;
-const GIRO_Y = apertura.giro[1] * RADIANES;
-const [DISTANCIA_MIN, DISTANCIA_MAX] = apertura.distancia;
 /** Lado de la textura de cepillado, en píxeles. Se repite en cada cara. */
 const LADO_CEPILLADO = 256;
 const LINEAS_CEPILLADO = 420;
-/** Debajo de este radio la pieza está en el centro del hueco y no tiene dirección propia. */
+/** Debajo de este radio la pieza está sobre el eje del cursor y no tiene dirección propia. */
 const RADIO_MINIMO = 1e-4;
-/** Tope de la corrección de perspectiva para piezas que pasan muy cerca de la cámara. */
-const PROFUNDIDAD_MINIMA = 0.5;
+const EJE_X = new Vector3(1, 0, 0);
+const EJE_Y = new Vector3(0, 1, 0);
+const CUARTO_DE_VUELTA = Math.PI / 2;
 const GIRO_CURSOR = cursor.giro * RADIANES;
 const GIRO_VIBRACION = vibracion.giro * RADIANES;
 const VELOCIDAD_VIBRACION = vibracion.frecuencia * VUELTA;
@@ -93,25 +101,22 @@ function crearCepillado(): CanvasTexture {
 }
 
 /**
- * Lado del texto durante la apertura: las piezas que irían hacia ese lado se achican.
- * `eje` 'x' esconde lo que queda a la izquierda de `limite`; 'y', lo que queda abajo.
- * `limite` va en unidades de escena, medido desde el centro del cubo. `peso` de 0 a 1.
+ * Dónde está la pared de S03 en el mundo, de frente a la cámara.
+ * La arma inicio.ts con el lugar que marca el HTML.
  */
-export interface Recorte {
-  eje: 'x' | 'y';
-  limite: number;
-  peso: number;
-}
-
-/**
- * Hueco que las piezas rodean sin entrar: un rectángulo redondeado en el plano de la pantalla,
- * en unidades de escena, medido desde el centro del cubo.
- */
-export interface Hueco {
-  x: number;
-  y: number;
-  mitadAncho: number;
-  mitadAlto: number;
+export interface UbicacionPared {
+  /** Centro de la capa de adelante. */
+  centro: Vector3;
+  /** Una celda hacia la derecha de la pantalla. */
+  derecha: Vector3;
+  /** Una celda hacia arriba de la pantalla. */
+  arriba: Vector3;
+  /** Hacia atrás, lejos de la cámara. Normalizado. */
+  atras: Vector3;
+  /** Orientación de la cámara: las caras de adelante la miran. */
+  orientacion: Quaternion;
+  /** Lado de una celda, en unidades de escena. */
+  celda: number;
 }
 
 export interface EstadoCubo {
@@ -119,14 +124,15 @@ export interface EstadoCubo {
   segundos: number;
   /** De 0 a 1: las piezas crecen desde el centro. 1 es el cubo armado. */
   entrada: number;
-  /** De 0 a 1: cuánto está abierto el cubo en conjunto (luz, respiración, cursor). */
-  apertura: number;
-  /** De 0 a 1: la apertura de cada pieza antes de volver a armarse por capas. */
-  aperturaPiezas: number;
-  /** De 0 a 1: S04 arma el cubo de abajo hacia arriba, una capa por paso. */
+  /** De 0 a 1: S02 en calma, el cubo se achica (enfoque.escala). */
+  enfoque: number;
+  /** De 0 a 1: avance de S03 fija. Las fases de la pared salen de acá. */
+  pared: number;
+  /** De 0 a 1: S04 vuelve a armar el cubo desde la pared, una capa por paso. */
   armado: number;
-  recorte: Recorte | null;
-  hueco: Hueco | null;
+  /** Movimiento reducido: cubo y pared se funden pieza por pieza, sin arco ni giros. */
+  fundido: boolean;
+  ubicacionPared: UbicacionPared;
   /** Punto donde el rayo del cursor entra al cubo, en coordenadas del cubo. */
   cursor: Vector3;
   /** Hacia dónde va ese rayo, en coordenadas del cubo. Normalizado. */
@@ -147,8 +153,6 @@ export interface EstadoCubo {
   orbita: number;
   /** De 0 a 1: cuánto giran alrededor del cursor. */
   fuerzaOrbita: number;
-  /** Distancia de la cámara al centro del cubo: corrige la perspectiva del hueco y el recorte. */
-  profundidad: number;
 }
 
 export class Cubo {
@@ -176,6 +180,13 @@ export class Cubo {
   private readonly lateralGirado = new Vector3();
   private readonly giroOrbita = new Quaternion();
   private readonly distanciaMaxima: number;
+  private readonly lugares: LugaresPared;
+  /** aImg: columna / columnas, fila / filas y cuánto muestra la imagen (solo la capa de adelante). */
+  private readonly atributoImagen: InstancedBufferAttribute;
+  private readonly uniformes: UniformesPared;
+  private readonly tamanoPieza: number;
+  private readonly fases: FasesPared = { aplanado: 0, giro: 0, cierre: 0, forma: 0 };
+  private ultimoArmado = -1;
 
   private readonly matriz = new Matrix4();
   private readonly inversa = new Matrix4();
@@ -189,11 +200,32 @@ export class Cubo {
   private readonly escala = new Vector3();
   private readonly abajoLocal = new Vector3();
   private readonly orientacion = new Quaternion();
+  private readonly inversaGiro = new Quaternion();
+  private readonly paredCentro = new Vector3();
+  private readonly paredDerecha = new Vector3();
+  private readonly paredArriba = new Vector3();
+  private readonly paredAtras = new Vector3();
+  private readonly paredOrientacion = new Quaternion();
+  private readonly enPared = new Vector3();
+  private readonly giroPared = new Quaternion();
+  private readonly giroViaje = new Quaternion();
 
-  constructor(porLado: number, segmentosBisel: number, conMaterialFisico: boolean) {
+  /**
+   * @param columnas y @param filas de la pared de S03: columnas × filas × capas tiene que dar porLado³.
+   * @param imagen uniforme de la imagen del proyecto (ImagenProyecto.uniforme).
+   */
+  constructor(
+    porLado: number,
+    segmentosBisel: number,
+    conMaterialFisico: boolean,
+    columnas: number,
+    filas: number,
+    imagen: { value: Texture },
+  ) {
     this.cantidad = porLado ** 3;
     const separacion = piezas.lado / (porLado - 1);
     const tamano = separacion * piezas.tamano;
+    this.tamanoPieza = tamano;
     const mitad = piezas.lado / 2;
 
     this.geometria = new RoundedBoxGeometry(
@@ -224,6 +256,8 @@ export class Cubo {
         })
       : new MeshStandardMaterial(base);
     this.malla = new InstancedMesh(this.geometria, this.material, this.cantidad);
+    // Sin recorte por cámara: la pared queda lejos de donde three calcula la caja del cubo.
+    this.malla.frustumCulled = false;
     this.malla.castShadow = true;
     this.malla.instanceMatrix.setUsage(DynamicDrawUsage);
     this.grupo.add(this.malla);
@@ -287,30 +321,76 @@ export class Cubo {
       }
     }
     this.distanciaMaxima = distanciaMaxima;
+
+    // Pared de S03: lugar de cada pieza y la imagen en la cara de adelante.
+    this.lugares = asignarPared(this.posiciones, separacion, columnas, filas);
+    const datosImagen = new Float32Array(this.cantidad * 3);
+    for (let n = 0; n < this.cantidad; n++) {
+      datosImagen[n * 3] = (this.lugares.columna[n] ?? 0) / columnas;
+      datosImagen[n * 3 + 1] = (this.lugares.fila[n] ?? 0) / filas;
+      datosImagen[n * 3 + 2] = this.lugares.capa[n] === 0 ? 1 : 0;
+    }
+    this.atributoImagen = new InstancedBufferAttribute(datosImagen, 3);
+    this.atributoImagen.setUsage(DynamicDrawUsage);
+    this.geometria.setAttribute('aImg', this.atributoImagen);
+    this.uniformes = crearUniformesPared(imagen, tamano, this.lugares);
+    sumarImagen(this.material, this.uniformes);
+  }
+
+  /** Fases de la pared del último cuadro. */
+  get fasesPared(): Readonly<FasesPared> {
+    return this.fases;
+  }
+
+  /**
+   * Cuánto muestra la imagen cada pieza de adelante: baja a 0 cuando su capa vuelve al cubo en S04.
+   * Así, ya en el cubo, ninguna cara de abajo muestra un pedazo de imagen.
+   */
+  private actualizarImagen(armadoS04: number): void {
+    if (armadoS04 === this.ultimoArmado) return;
+    this.ultimoArmado = armadoS04;
+    const datos = this.atributoImagen.array as Float32Array;
+    for (let n = 0; n < this.cantidad; n++) {
+      if (this.lugares.capa[n] !== 0) continue;
+      const armada = suavizar(progresoLinea(armadoS04, this.capa[n] ?? 0, armado.capas));
+      datos[n * 3 + 2] = 1 - armada;
+    }
+    this.atributoImagen.needsUpdate = true;
+  }
+
+  /** Pasa la ubicación de la pared a coordenadas del cubo, que está girado. */
+  private ubicarPared(ubicacion: UbicacionPared): void {
+    this.grupo.updateMatrixWorld();
+    this.inversa.copy(this.grupo.matrixWorld).invert();
+    this.inversaGiro.copy(this.grupo.quaternion).invert();
+    this.paredCentro.copy(ubicacion.centro).applyMatrix4(this.inversa);
+    this.paredDerecha.copy(ubicacion.derecha).applyQuaternion(this.inversaGiro);
+    this.paredArriba.copy(ubicacion.arriba).applyQuaternion(this.inversaGiro);
+    this.paredAtras.copy(ubicacion.atras).applyQuaternion(this.inversaGiro);
+    this.paredOrientacion.copy(this.inversaGiro).multiply(ubicacion.orientacion);
   }
 
   /** Ubica cada pieza. */
   actualizar(estado: EstadoCubo): void {
-    const { segundos, recorte, hueco } = estado;
-    const progresoApertura = estado.apertura;
-    // Abierto, el cubo entero deja de expandirse: solo respiran las piezas.
+    const { segundos, ubicacionPared: ubicacion, fundido } = estado;
+    const fases = fasesPared(estado.pared, estado.armado, this.fases);
+    // Lo que es pared deja de respirar en conjunto y de reaccionar al cursor.
+    const comoCubo = 1 - suavizar(fases.forma);
+    const conPared = fases.aplanado > 0;
     const pulso =
       1 +
-      Math.sin((segundos * VUELTA) / respiracion.periodoGlobal) *
-        respiracion.amplitudGlobal *
-        (1 - suavizar(progresoApertura));
+      Math.sin((segundos * VUELTA) / respiracion.periodoGlobal) * respiracion.amplitudGlobal * comoCubo;
+    // S02 y S03: más chico. Vuelve a su tamaño a medida que S04 lo arma.
+    const tamanoCubo = 1 - (1 - enfoque.escala) * estado.enfoque * (1 - estado.armado);
     const velocidadOnda = VUELTA / respiracion.periodo;
     const rangoOnda = 1 - respiracion.escalaMin;
     const escalonado = Math.min(1, entrada.stagger / entrada.duration);
     const tramoPieza = Math.max(1e-6, 1 - escalonado);
-    const tramoApertura = Math.max(1e-6, 1 - apertura.escalonado);
-    const abierto = estado.aperturaPiezas > 0 && progresoApertura > 0;
-    // El cursor solo mueve el cubo armado.
-    const fuerzaCursor = suavizar(estado.fuerzaCursor) * (1 - suavizar(progresoApertura));
+    const fuerzaCursor = suavizar(estado.fuerzaCursor) * comoCubo;
     const conCursor = fuerzaCursor > 0.001;
-    const temblor = estado.cercania * (1 - suavizar(progresoApertura));
+    const temblor = estado.cercania * comoCubo;
     const conTemblor = temblor > 0.001;
-    const fuerzaOrbita = estado.fuerzaOrbita * (1 - suavizar(progresoApertura));
+    const fuerzaOrbita = estado.fuerzaOrbita * comoCubo;
     const conOrbita = fuerzaOrbita > 0.001 && estado.orbita !== 0;
     const tiempoTemblor = segundos * VELOCIDAD_VIBRACION;
     const conMemoria = estado.memoria > 0.001;
@@ -320,13 +400,24 @@ export class Cubo {
       // "Abajo" de la pantalla, en coordenadas del cubo, que está girado.
       this.abajoLocal.copy(ABAJO).applyQuaternion(this.orientacion.copy(this.grupo.quaternion).invert());
     }
-    const ejeRecorte = recorte?.eje === 'y' ? 1 : 0;
-    const conRecorte = recorte !== null && recorte.peso > 0;
-    const enPantalla = abierto && (conRecorte || hueco !== null);
-    if (enPantalla) {
-      this.grupo.updateMatrixWorld();
-      this.inversa.copy(this.grupo.matrixWorld).invert();
-    }
+
+    // Pared: lo común a todas las piezas en este cuadro.
+    const { columnas, filas } = this.lugares;
+    const medioColumnas = (columnas - 1) / 2;
+    const medioFilas = (filas - 1) / 2;
+    const relleno = pared.relleno[0] + (pared.relleno[1] - pared.relleno[0]) * fases.cierre;
+    const escalaPared = (ubicacion.celda * relleno) / this.tamanoPieza;
+    const separacionCapas =
+      ubicacion.celda *
+      (pared.separacionCapas[0] + (pared.separacionCapas[1] - pared.separacionCapas[0]) * fases.cierre);
+    const [arcoMin, arcoMax] = pared.aplanar.arco;
+    const aplanadoTramo = Math.max(1e-6, pared.aplanar.tramo);
+    const giroTramo = Math.max(1e-6, pared.girar.tramo);
+    if (conPared) this.ubicarPared(ubicacion);
+    this.actualizarImagen(estado.armado);
+    // Con movimiento reducido la imagen aparece con las piezas, que ya llegan de frente.
+    this.uniformes.uMezcla.value = fundido ? fases.aplanado : Math.min(1, fases.giro * 5);
+    this.uniformes.uCierre.value = fases.cierre;
 
     for (let indice = 0; indice < this.cantidad; indice++) {
       const distancia = this.distancias[indice] ?? 0;
@@ -449,70 +540,70 @@ export class Cubo {
 
       let rotacion = this.rotacionNula;
       const giroPropio = giroCrater + giroMemoria + giroPropioOrbita;
-      if ((giroPropio !== 0 || conTemblor) && !abierto) {
+      if (giroPropio !== 0 || conTemblor) {
         this.giro.set(giroPropio + giroTemblorX, giroPropio * 0.7 + giroTemblorY, 0);
         rotacion = this.rotacion.setFromEuler(this.giro);
       }
-      // Su propia apertura: en S04 su capa vuelve a armarse cuando entra su paso.
-      const armada = suavizar(progresoLinea(estado.armado, this.capa[indice] ?? 0, armado.capas));
-      const progresoPieza = abierto ? estado.aperturaPiezas * (1 - armada) : 0;
-      if (progresoPieza > 0) {
-        // Cada pieza arranca en su momento: el cubo se abre de a poco, no en bloque.
-        const propio = suavizar(
-          limitar((progresoPieza - azar * apertura.escalonado) / tramoApertura, 0, 1),
-        );
-        const alejar = DISTANCIA_MIN - 1 + azar * (DISTANCIA_MAX - DISTANCIA_MIN);
-        this.posicion.multiplyScalar(1 + propio * alejar);
-        escala *=
-          1 - propio * (this.esBorde[indice] === 1 ? apertura.achicarExterior : apertura.achicarInterior);
-        this.giro.set(
-          propio * azar * GIRO_X + giroCrater + giroMemoria,
-          propio * azar * GIRO_Y + (giroCrater + giroMemoria) * 0.7,
-          0,
-        );
-        rotacion = this.rotacion.setFromEuler(this.giro);
+      this.posicion.multiplyScalar(tamanoCubo);
+      escala *= tamanoCubo;
 
-        if (enPantalla) {
-          this.enMundo.copy(this.posicion).applyMatrix4(this.grupo.matrixWorld);
-          // Perspectiva: lo que está más cerca de la cámara se ve más lejos del centro.
-          const perspectiva =
-            estado.profundidad / Math.max(PROFUNDIDAD_MINIMA, estado.profundidad - this.enMundo.z);
-          const pantallaX = this.enMundo.x * perspectiva;
-          const pantallaY = this.enMundo.y * perspectiva;
+      // Pared: la pieza viaja a su celda. En S04 su capa vuelve al cubo cuando entra su paso.
+      if (conPared) {
+        const enCubo = 1 - suavizar(progresoLinea(estado.armado, this.capa[indice] ?? 0, armado.capas));
+        const viaje =
+          suavizar(
+            limitar(
+              (fases.aplanado -
+                ((this.lugares.retardoAplanar[indice] ?? 0) * pared.aplanar.distancia +
+                  azar * pared.aplanar.azar)) /
+                aplanadoTramo,
+              0,
+              1,
+            ),
+          ) * enCubo;
+        if (viaje > 0) {
+          const capaPared = this.lugares.capa[indice] ?? 0;
+          this.enPared
+            .copy(this.paredCentro)
+            .addScaledVector(this.paredDerecha, (this.lugares.columna[indice] ?? 0) - medioColumnas)
+            .addScaledVector(this.paredArriba, (this.lugares.fila[indice] ?? 0) - medioFilas)
+            .addScaledVector(this.paredAtras, capaPared * separacionCapas);
+          let escalaEnPared = escalaPared;
+          if (capaPared > 0) escalaEnPared *= 1 - fases.cierre * pared.achicarAtras;
 
-          if (hueco) {
-            // Las piezas que caerían en el hueco se corren hacia afuera, rodeándolo.
-            // r' = (r^n + 1)^(1/n): nada queda adentro y lo de lejos casi no se mueve.
-            // El hueco se libera antes que la apertura: cuando el cubo va por la mitad, ya no
-            // queda ninguna pieza adentro, aunque todavía no se haya separado del todo.
-            const peso = suavizar(limitar(Math.max(propio, progresoPieza) * 2, 0, 1));
-            const forma = enfoque.forma;
-            const dx = (pantallaX - hueco.x) / hueco.mitadAncho;
-            const dy = (pantallaY - hueco.y) / hueco.mitadAlto;
-            const radio = (Math.abs(dx) ** forma + Math.abs(dy) ** forma) ** (1 / forma);
-            const nuevo = (radio ** forma + 1) ** (1 / forma);
-            let destinoX: number;
-            let destinoY: number;
-            if (radio > RADIO_MINIMO) {
-              destinoX = (dx * nuevo) / radio;
-              destinoY = (dy * nuevo) / radio;
+          if (fundido) {
+            // Se achica en el cubo y crece en la pared, ya de frente. Sin arco ni giro.
+            if (viaje < 0.5) {
+              escala *= 1 - suavizar(viaje * 2);
             } else {
-              // Justo en el centro: sale hacia el lado que le toca por su azar.
-              destinoX = azar < 0.5 ? -nuevo : nuevo;
-              destinoY = 0;
+              this.posicion.copy(this.enPared);
+              escala = escalaEnPared * suavizar(viaje * 2 - 1);
+              rotacion = this.rotacion.copy(this.paredOrientacion);
             }
-            const finalX = (hueco.x + destinoX * hueco.mitadAncho) / perspectiva;
-            const finalY = (hueco.y + destinoY * hueco.mitadAlto) / perspectiva;
-            this.enMundo.x += (finalX - this.enMundo.x) * peso;
-            this.enMundo.y += (finalY - this.enMundo.y) * peso;
-            this.posicion.copy(this.enMundo).applyMatrix4(this.inversa);
-          }
-
-          if (conRecorte && recorte) {
-            const valor = (ejeRecorte === 1 ? this.enMundo.y : this.enMundo.x) * perspectiva;
-            const visible = suavizar(limitar((valor - recorte.limite) / apertura.bordeTexto, 0, 1));
-            // Al cubo: a medio camino ya es chica, y no quedan puntitos sobre el texto.
-            escala *= (1 - propio * recorte.peso * (1 - visible)) ** 3;
+          } else {
+            // Gira para mostrar la imagen: en la pared llega con la cara de adelante hacia abajo.
+            const giro =
+              suavizar(
+                limitar(
+                  (fases.giro -
+                    (this.lugares.retardoGiro[indice] ?? 0) * pared.girar.distancia -
+                    azar * pared.girar.azar) /
+                    giroTramo,
+                  0,
+                  1,
+                ),
+              ) * enCubo;
+            const arco = Math.sin(Math.PI * viaje);
+            this.posicion.lerp(this.enPared, viaje);
+            // Arco hacia la cámara durante el viaje.
+            this.posicion.addScaledVector(this.paredAtras, -arco * (arcoMin + azar * (arcoMax - arcoMin)));
+            escala += (escalaEnPared - escala) * viaje;
+            this.giroPared
+              .setFromAxisAngle(EJE_X, CUARTO_DE_VUELTA * (1 - giro))
+              .premultiply(this.paredOrientacion);
+            this.rotacion.copy(rotacion).slerp(this.giroPared, viaje);
+            this.giroViaje.setFromAxisAngle(EJE_Y, arco * (azar - 0.5) * pared.aplanar.vuelta);
+            rotacion = this.rotacion.multiply(this.giroViaje);
           }
         }
       }

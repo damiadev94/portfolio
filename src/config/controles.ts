@@ -10,14 +10,15 @@
 export const cubo = {
   piezas: {
     cantidad: {
-      computadora: 5, // 3–17 · piezas por lado (5 = 125 piezas). Menos si no llega a 60 cuadros
-      celular: 5, // 3–13 · piezas por lado (5 = 125 piezas). Menos si no llega a 30 cuadros
+      // Piezas por lado. El cubo se reparte exacto en la pared de S03: lado³ = columnas × filas × capas.
+      computadora: 12, // 12 = 1728 piezas = pared de 32 × 18 × 3
+      celular: 8, // 8 = 512 piezas = pared de 16 × 8 × 4
     },
     lado: 2.4, // 1–4 · unidades de escena entre las piezas de las puntas
     tamano: 0.78, // 0,3–1 · fracción del espacio de cada pieza. 1 = se tocan
     bisel: 0.14, // 0–0,5 · fracción del lado de la pieza
     segmentosBisel: {
-      computadora: 3, // 1–4 · curvatura del bisel. Más = más polígonos y reflejos más limpios
+      computadora: 2, // 1–4 · curvatura del bisel. Más = más polígonos y reflejos más limpios. 3 bajaba a 25 cuadros con 1728 piezas
       celular: 1, // 1–2
     },
   },
@@ -42,8 +43,7 @@ export const cubo = {
     radio: 2.08, // 0,5–3 · unidades · distancia al centro donde la mezcla se apaga
     luz: {
       color: '#36dcc0', // hex · luz que sale del centro
-      intensity: 25, // 0–150 · con el cubo armado
-      intensityAbierto: 95, // 0–150 · con el cubo abierto (S03)
+      intensity: 25, // 0–150 · con el cubo armado. En la pared de S03 manda pared.luz
       extraContacto: 1.2, // 0–3 · fracción que se suma en S05. 1 = el doble
       distance: 9, // 0–20 · unidades · alcance
       decay: 1.4, // 0–2 · caída con la distancia. 2 = físico
@@ -172,11 +172,8 @@ export const cubo = {
   nebulosa: {
     // Brillo del acento adentro del cubo. Casi apagada armado; queda al descubierto al abrirse.
     color: '#36dcc0', // hex · un solo color: el acento
-    intensidad: 0.35, // 0–2 · con el cubo armado, se ve entre las piezas
-    intensidadTexto: 0.3, // 0–2 · abierta en S02: tenue, porque está detrás del texto
-    intensidadAbierta: 0.5, // 0–2 · abierta en S03, detrás de la miniatura
-    tamano: 4.2, // 1–10 · unidades · cubo armado
-    tamanoAbierto: 7.5, // 1–14 · unidades · cubo abierto
+    intensidad: 0.35, // 0–2 · con el cubo armado, se ve entre las piezas. En la pared se apaga
+    tamano: 4.2, // 1–10 · unidades
     capas: 3, // 1–5 · planos superpuestos. Más = más volumen, más costo
     velocidad: 0.04, // 0–0,3 · cuánto se mueve el ruido por segundo
     escalaRuido: 2.4, // 0,5–6 · tamaño de las nubes. Más = más chicas
@@ -190,9 +187,9 @@ export const cubo = {
     // Scroll del inicio, en pantallas (1 = alto de la ventana).
     suavizado: 1.4, // 0,3–3 s · cuánto tarda en alcanzar al scroll, arrancando y frenando de a poco. Más = más suave, menos pegado
     ease: 'power2.inOut', // curva GSAP de cada tramo. 'sine.inOut' más pareja, 'power3.inOut' más marcada
-    abre: [0.85, 0.05], // pantallas antes de que S02 quede fija: empieza y termina de abrirse y centrarse
-    pasaje: [0.95, 0.05], // pantallas antes de que S03 quede fija: el cubo viaja hacia la miniatura
-    deja: [0.1, 0.9], // pantallas después de que S03 termina: la miniatura se va y el hueco se cierra
+    enfoque: [0.85, 0.05], // pantallas antes de que S02 quede fija: el cubo se achica y se calma
+    deja: [0.1, 0.9], // pantallas después de que S03 termina: la pared viaja al lugar del cubo de S04
+    // S03 no tiene tramo propio: dura lo que está fija (pared.largo) y sus fases van en pared.fases.
     contacto: [0.8, 0.1], // pantallas antes de que S05 llegue arriba: el núcleo se enciende más
     // El armado de S04 no tiene tramo propio: sigue a los pasos (ui.revelar.pasos), capa por paso.
   },
@@ -204,10 +201,8 @@ export const cubo = {
   },
 
   enfoque: {
-    // S02: el cubo abierto al centro, rodeando el texto.
-    margen: 64, // 0–160 px · aire entre el texto y las piezas
-    forma: 4, // 2–8 · 2 = elipse, más = rectángulo redondeado
-    distanciaCamara: 1, // 0,6–1,6 · veces la distancia de S01. Menos = el cubo abierto se ve más grande
+    // S02, en calma: el cubo entero, más chico, en su lugar de la derecha.
+    escala: 0.7, // 0,4–1 · tamaño del cubo en S02 y S03. Vuelve a 1 al armarse en S04
   },
 
   armado: {
@@ -215,30 +210,51 @@ export const cubo = {
     capas: 5, // 1–8 · una por paso de S04
   },
 
-  apertura: {
-    // Distancia, giro y achicado son los del prototipo aprobado.
-    escalonado: 0.4, // 0–0,8 · cuánto se desfasan las piezas entre sí. 0 = todas a la vez
-    distancia: [1.75, 5], // veces la distancia al centro · mínimo y máximo por pieza
-    giro: [137, 97], // 0–180 ° · giro máximo de cada pieza en x e y al abrirse
-    achicarExterior: 0.3, // 0–1 · cuánto se achican las piezas de afuera
-    achicarInterior: 1, // 0–1 · 1 = las de adentro desaparecen
-    bordeTexto: 1.2, // 0,3–3 · unidades · franja en la que se achican las piezas que irían hacia el texto
-    margenTexto: 0.5, // 0–2 · unidades · las piezas desaparecen antes del borde del lugar del cubo, por la perspectiva
-    recorteRapido: 2.5, // 1–5 · qué tan rápido se esconden las piezas del lado del texto al salir del centro
-    margenMiniatura: 0.7, // 0–1,5 · unidades · aire entre la miniatura y las piezas que la rodean
-    miniatura: {
-      ocupacion: 0.95, // 0,5–1 · parte del ancho del lugar del cubo (columnas 7 a 12). Alto sale de 16:9
-      radio: 0.05, // 0–0,5 · esquinas redondeadas, en fracción del alto. 0 = rectas
-      sombra: {
-        opacidad: 0.6, // 0–1 · sombra difusa detrás
-        difuminado: 0.22, // 0,02–0,5 · fracción del alto · cuánto se abre
-        bajada: 0.04, // 0–0,2 · fracción del alto · cuánto cae hacia abajo
-      },
-      atenuar: 0.6, // 0–1 · cuánto baja la luz del núcleo mientras se ve. 0 = nada, 1 = se apaga
-      escalaInicial: 0.35, // 0–1 · tamaño al empezar a abrirse
-      escalaCelular: 0.8, // 0,5–1 · en el celular
-      apareceDesde: 0.35, // 0–1 · progreso del pasaje a S03 en que empieza a verse
-      videoDesde: 0.2, // 0–1 · progreso del pasaje a S03 en que arranca V01
+  pared: {
+    // S03: el cubo se aplana en una pared y la imagen del proyecto se arma en las piezas.
+    // Referencia: prototipos/apertura-pared. Columnas × filas × capas = piezas del cubo.
+    columnas: { computadora: 32, celular: 16 }, // entero · la pared de computadora es 16:9
+    filas: { computadora: 18, celular: 8 }, // entero · la de celular es 2:1: la imagen se recorta, no se deforma
+    largo: 4.4, // 2–6 pantallas · lo que dura S03 fija. Más = la apertura va más lenta
+    anchoMax: { computadora: 0.46, celular: 0.9 }, // 0,3–1 · fracción del ancho de la ventana. Pegada a la derecha en computadora
+    fases: {
+      // Fracción del recorrido de S03 fija: [empieza, termina].
+      aplanar: [0.03, 0.36], // el cubo se vuelve pared
+      girar: [0.3, 0.62], // cada pieza gira y muestra su parte de la imagen
+      cerrar: [0.64, 0.84], // las piezas se juntan y la imagen queda limpia
+    },
+    aplanar: {
+      distancia: 0.4, // 0–0,6 · retardo de las piezas lejos del centro de la pared
+      azar: 0.2, // 0–0,4 · retardo al azar
+      tramo: 0.4, // 0,1–1 · lo que tarda cada pieza. distancia + azar + tramo ≤ 1
+      alcance: 1.25, // 1–2 · distancia (en mitades de la pared) que cuenta como borde
+      arco: [0.6, 2], // 0–3 unidades · cuánto salta cada pieza hacia la cámara en el viaje: mínimo y máximo
+      vuelta: 2.4, // 0–4 rad · giro de costado de cada pieza en el viaje
+    },
+    girar: {
+      distancia: 0.6, // 0–0,7 · retardo del centro hacia afuera
+      azar: 0.12, // 0–0,3 · retardo al azar
+      tramo: 0.28, // 0,1–1 · lo que tarda cada pieza. distancia + azar + tramo ≤ 1
+      ancho: 1.6, // 0,5–3 · peso de lo horizontal en la distancia al centro: más = la imagen se abre en óvalo ancho
+      alto: 0.9, // 0,5–3 · peso de lo vertical
+      alcance: 1.85, // 1–3 · distancia que cuenta como borde
+    },
+    relleno: [0.8, 1.04], // 0,5–1,1 · fracción de la celda que ocupa cada pieza: abierta y cerrada
+    separacionCapas: [1.05, 2.65], // 1–4 celdas · distancia entre capas: abierta y cerrada
+    achicarAtras: 0.55, // 0–1 · cuánto se achican las capas de atrás al cerrarse
+    luz: {
+      // El núcleo pasa detrás de la pared: contraluz que sale por las rendijas.
+      detras: 1.2, // 0–4 unidades · distancia detrás de la pared
+      intensidad: 22, // 0–150 · con las piezas abiertas
+      intensidadCerrada: 6, // 0–150 · con la imagen limpia
+    },
+    imagen: {
+      brillo: 0.06, // 0–0,3 · cuánto de la luz de la pieza se suma a la imagen
+      fiel: 1, // 0–1 · compensa el mapeo de tono para que la imagen se vea como A01. 0 = sin compensar
+      techo: 0.75, // 0,5–0,99 · brillo máximo de la imagen. Más de 0,77 hace brillar los blancos con el bloom
+    },
+    video: {
+      desde: 0.5, // 0–1 · cuánto tiene que estar formada la pared para que corra V01
     },
   },
 } as const;
@@ -295,7 +311,7 @@ export const escena = {
 
   sombra: {
     mapSize: {
-      computadora: 2048, // 512–4096 · nitidez. Más = más caro
+      computadora: 1024, // 512–4096 · nitidez. Más = más caro
       celular: 1024,
     },
     alcance: 7, // 2–15 · unidades · área que cubre. Más chica = más nítida
@@ -340,7 +356,7 @@ export const escena = {
   post: {
     // Efectos sobre la imagen ya dibujada.
     bloom: {
-      intensity: 0.2, // 0–3 · resplandor de lo que brilla
+      intensity: 0.12, // 0–3 · resplandor de lo que brilla. Bajado 40 % (auditoría 2026-12-19)
       luminanceThreshold: 1, // 0–1 · desde qué brillo resplandece. 1 = solo luces y nebulosa
       radius: 0.4, // 0–1 · cuánto se abre el resplandor
       celular: false, // sí / no · en el celular cuesta mucho
@@ -437,6 +453,7 @@ export const variablesCss = [
   `--ui-cursor-enlace: ${ui.cursor.tamanoEnlace / ui.cursor.tamanoVer}`,
   `--ui-cursor-arrastre: ${ui.cursor.tamanoArrastre / ui.cursor.tamanoVer}`,
   `--ui-transicion: ${segundosCss(ui.transicion.duration)}`,
+  `--pared-largo: ${cubo.pared.largo * 100}vh`,
 ].join('; ');
 
 /** Curva de interfaz como trazado SVG, el formato de CustomEase. */

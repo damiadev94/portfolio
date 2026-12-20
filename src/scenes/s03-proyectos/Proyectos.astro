@@ -11,8 +11,8 @@ const proyecto = {
 };
 ---
 
-{/* S03: el cubo se abre con el scroll y muestra la miniatura (escena/recorrido.ts e inicio.ts).
-    Los data-* le pasan los archivos al cubo, así viven en un solo lugar. */}
+{/* S03: queda fija mientras el cubo se aplana en una pared y la imagen se arma en las piezas
+    (escena/pared.ts, cubo.ts y recorrido.ts). Los data-* le pasan los archivos al cubo. */}
 <section
   class="proyectos"
   id="proyectos"
@@ -23,9 +23,9 @@ const proyecto = {
   data-video={proyecto.video}
   data-video-celular={proyecto.videoCelular}
 >
-  <div class="fijo">
-    {/* Miniatura en HTML: sin WebGL siempre visible; con movimiento reducido, entra con un fundido. */}
-    <div class="lugar-miniatura" aria-hidden="true">
+  <div class="fijo" data-fijo>
+    {/* Lugar de la pared. Sin WebGL muestra A01 en HTML. */}
+    <div class="lugar-miniatura" data-lugar-pared aria-hidden="true">
       <a class="miniatura-quieta" href={proyecto.enlace} tabindex="-1">
         <picture>
           <source srcset={proyecto.imagenWebp} type="image/webp" />
@@ -52,9 +52,9 @@ const proyecto = {
 </section>
 
 <style>
-  /* Con un solo proyecto, la escena dura 150vh. El contenido queda fijo mientras el cubo se abre. */
+  /* El contenido queda fijo mientras la pared se arma: dura cubo.pared.largo de controles.ts. */
   .proyectos {
-    min-height: 150vh;
+    min-height: var(--pared-largo);
     pointer-events: none;
   }
 
@@ -102,13 +102,6 @@ const proyecto = {
   :global(html[data-webgl='no']) .miniatura-quieta {
     opacity: 1;
     pointer-events: auto;
-  }
-
-  /* Movimiento reducido: la apertura es un fundido entre el cubo y la miniatura. */
-  @media (prefers-reduced-motion: reduce) {
-    :global(html[data-movimiento='quieto']) .miniatura-quieta {
-      opacity: var(--fundido, 0);
-    }
   }
 
   .texto {

@@ -39,17 +39,9 @@ import Contacto from '../scenes/s05-contacto/Contacto.astro';
     cursor: grabbing;
   }
 
-  /* Sobre la miniatura de S03: abre el proyecto. */
+  /* Sobre la imagen de la pared de S03: abre el proyecto. */
   .cubo:global(.sobre-enlace) {
     cursor: pointer;
-  }
-
-  /* Movimiento reducido: el cubo no se abre ni viaja. Se funde al llegar a S02,
-     donde el texto ocupa el centro, y en S03 aparece A01 en HTML. */
-  @media (prefers-reduced-motion: reduce) {
-    :global(html[data-movimiento='quieto']) .cubo {
-      opacity: calc(1 - var(--fundido-cubo, 0));
-    }
   }
 
   :global(html[data-webgl='no']) .cubo {
@@ -74,13 +66,7 @@ import Contacto from '../scenes/s05-contacto/Contacto.astro';
   // Sin WebGL, iniciarCubo devuelve null y la página queda con A02 y A01 en HTML.
   const cubo =
     tieneArchivos && enlace && imagen && video && videoCelular
-      ? iniciarCubo({
-          enlace,
-          imagen,
-          video,
-          videoCelular,
-          textoEnfoque: document.querySelector<HTMLElement>('[data-texto-enfoque]'),
-        })
+      ? iniciarCubo({ enlace, imagen, video, videoCelular })
       : null;
 
   // GSAP llega después del primer cuadro del cubo: no demora el hero.

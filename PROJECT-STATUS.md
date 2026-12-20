@@ -1,14 +1,16 @@
 # Estado: Damian Larocca, portfolio
 
-**Actualizado:** 2026-12-18 · **Etapa:** Gate P aprobado por ahora · S04 y S05 listos para revisar
+**Actualizado:** 2026-12-19 · **Etapa:** Gate P aprobado por ahora · Bloque 1 de la auditoría (apertura en pared) listo para revisar
 
 ## Ahora
 
-El inicio tiene S01, S02 y S03 sobre un solo cubo. En S01 reacciona al cursor. Al llegar a S02 se abre, va al centro y rodea el texto; en S03 viaja con ease-in-out hasta la miniatura y la rodea, con la nebulosa `acento` detrás. Materiales nuevos: estudio con paneles, contraluz, barniz y cepillado. V01 corre con el cursor encima (en el celular, solo). Pausa, movimiento reducido (fundidos) y sin WebGL resueltos. JS total: 188 KB comprimido (tope: 250); GSAP baja aparte. Con `?fps` en la dirección aparece un contador de cuadros para medir en equipos reales.
+**Auditoría del 2026-12-19** (`docs/auditoria-2026-12-19/AUDITORIA.md`) y prototipo nuevo de S03 (`prototipos/apertura-pared/`). Se lleva al sitio en dos bloques.
 
-**En la rama `feat/inmersion`:** luz que sigue al cursor, piezas que se atrasan con el scroll rápido, mantener apretado para cargar y estallar, piezas que quedan corridas tras un arrastre fuerte, giroscopio en el celular, V01 que se recorre con el cursor, transición entre páginas hacia el proyecto (falta la página de Caudal con `view-transition-name: proyecto`), cámara propia en S04 y S05, y cursor propio. Probado en simulación, falta teléfono real.
+**Bloque 1, hecho (sin commit):** S03 es una apertura en pared. El cubo (12 × 12 × 12 en computadora, 8 × 8 × 8 en celular) se aplana en una pared de 32 × 18 × 3 o 16 × 8 × 4, cada pieza gira y muestra su parte de A01/V01, y se cierra en una imagen limpia. S03 queda fija 440vh con el texto a la izquierda. En S04 la pared vuelve a ser cubo, una capa por paso. S02 en calma: cubo entero al 70 %, a la derecha, texto en columnas 1 a 6. Se sacó la miniatura plana (`escena/miniatura.ts`), el anillo alrededor del texto, el hueco y el recorte. Bloom bajado 40 %. Código nuevo en `escena/pared.ts`; valores en `cubo.pared` de `controles.ts`.
 
-**Próxima acción:** Damian revisa S04 y S05 (`npm run dev`, y `npm run dev:celular` en el teléfono). Después, la página de Caudal: faltan las capturas en video de P04.
+**Bloque 2, pendiente:** cursor (mira: círculo chico, sin fondo, borde blanco fino), sacar la grilla del fondo, S04 con paso activo en `texto`, menú fijo, “Pausar movimiento” abajo a la derecha con 44 px, texto chico debajo del botón del hero.
+
+**Próxima acción:** Damian revisa el Bloque 1 (`npm run dev`, y `npm run dev:celular` en el teléfono) y decide el material (ver cuadros por segundo abajo).
 **Trabado por:** nada.
 
 ## Gates
@@ -26,13 +28,17 @@ El inicio tiene S01, S02 y S03 sobre un solo cubo. En S01 reacciona al cursor. A
 | Escena | Código | Assets | Celular | Versión quieta |
 |---|---|---|---|---|
 | S01 Hero | Listo para revisar | A02 lista (`public/a02-cubo.jpg`) | Simulado, falta teléfono real | Sí |
-| S02 Enfoque | Listo para revisar | No lleva | Simulado, falta teléfono real | Sí |
-| S03 Proyectos | Listo para revisar | A01 y V01 listos | Simulado, falta teléfono real | Sí (fundido a A01) |
+| S02 Enfoque | Listo para revisar (en calma, 2026-12-19) | No lleva | Simulado, falta teléfono real | Sí |
+| S03 Proyectos | Listo para revisar (apertura en pared, 2026-12-19) | A01 y V01 listos | Simulado, falta teléfono real | Sí (pared fundida pieza por pieza) |
 | S04 Proceso | Listo para revisar | No lleva | Simulado, falta teléfono real | Sí (fundido al cubo armado) |
 | S05 Contacto | Listo para revisar | No lleva | Simulado, falta teléfono real | Sí |
 | Página de Caudal | Sin empezar: faltan videos de P04 y datos de P05 | | | |
 
 ## Probado y sin probar
+
+- **2026-12-19, Bloque 1, Chrome sin ventana con la GPU de la PC (Intel UHD 630 integrada, D3D11):** 1440 × 900 y celular simulado de 390 × 844 (escala 3, táctil). Capturas de S01, S02, S03 en 0 a 1, S04, S05 y vuelta hacia arriba: la pared no tapa texto en ninguna fase, la imagen queda limpia y todo vuelve atrás. Movimiento reducido (pared fundida, sin arco ni giro) y pausa (el scroll sigue armando la pared). Sin errores en consola. `npm run build` sin errores.
+- **Cuadros por segundo en esa PC (1440 × 900):** antes, con 125 piezas, 42. Con 1728 piezas y bisel de 3 segmentos, 23. Con sombra 1024 y bisel de 2 (lo que quedó), 29 a 31 en la apertura y 27 en el hero. Con material estándar en lugar del físico, 39 (no aplicado: cambia el material aprobado). Celular simulado: 56. No llega a 60 en esta GPU; tampoco llegaba antes.
+- **Sin probar en el Bloque 1:** que V01 se pause con la pausa (el video no está en el DOM y el script no lo puede leer; revisado en el código), arrastre y cursor sobre la pared, teléfono real, Safari.
 
 - **Probado en Chrome headless con render por software (SwiftShader):** S01 a 1440 × 900, 1024 × 768 y celular simulado de 390 × 844. S02 y S03 en computadora y celular simulado: apertura, cierre al volver, pausa (se sigue abriendo), movimiento reducido (fundido) y sin WebGL. Arrastre con mouse comprobado contra el canvas (2026-12-18). Cursor de mano y V01 sobre la miniatura. Sin errores en consola.
 - **Sin probar:** cuadros por segundo reales (por software da 2 o 3 por segundo, no sirve de referencia), la suavidad real de la apertura, el arrastre con el dedo, el toque en la miniatura, Safari y un teléfono real.
@@ -75,6 +81,14 @@ El inicio tiene S01, S02 y S03 sobre un solo cubo. En S01 reacciona al cursor. A
 | 2026-12-18 | Nebulosa `acento` adentro del cubo | Pedido de Damian. Roza “sin brillos de neón”: queda como única luz que brilla, solo adentro del cubo, tenue detrás del texto. Sin posproceso |
 | 2026-12-18 | Materiales: estudio propio con paneles, contraluz, barniz y cepillado en computadora | Más definición en el bisel. El celular sigue con material estándar por rendimiento |
 | 2026-12-18 | Reacción al cursor sobre el cubo armado | Pedido de Damian. Decorativa: no hay en el celular ni quieto |
+| 2026-12-19 | S03: apertura en pared (prototipo `apertura-pared`). Reemplaza la miniatura plana rodeada de piezas | Auditoría: S03 parecía una tarjeta con partículas. Ahora la imagen sale de las piezas |
+| 2026-12-19 | Cubo de 12 × 12 × 12 en computadora y 8 × 8 × 8 en celular | Se reparten exacto en la pared de 32 × 18 × 3 y 16 × 8 × 4 |
+| 2026-12-19 | Los valores de la pared van en `controles.ts` (`cubo.pared`), no en `cubo.config.ts` | Sigue la decisión del 2026-12-18: un solo archivo de controles |
+| 2026-12-19 | ScrollTrigger mide S03 y S04 fijas; el resorte suaviza (no scrub) | Sigue la decisión del 2026-12-18: scrub se veía rígido. Va y vuelve sin saltos |
+| 2026-12-19 | En S04 la pared vuelve a ser cubo capa por capa, una por paso | El prototipo no tiene S04. Es la propuesta de la auditoría para S04 |
+| 2026-12-19 | La imagen de la pared pasa por la inversa del mapeo de tono ACES y se mezcla después de la niebla | El posproceso la lavaba y la niebla la agrisaba. Techo 0,75 para que los blancos no brillen con el bloom |
+| 2026-12-19 | S02 marca su propio lugar del cubo (`data-lugar-enfoque`) | En el celular el texto de S02 es alto y el cubo de S01 tapaba el titular |
+| 2026-12-19 | Bisel de 2 segmentos y sombra de 1024 en computadora | 1728 piezas bajaban a 23 cuadros. La sombra sola sumó 2; el bisel, 6 |
 
 ## Dependencias
 

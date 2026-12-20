@@ -1,21 +1,22 @@
 /**
  * Conecta el scroll del inicio con el cubo, con GSAP ScrollTrigger.
  * Un solo valor de scroll, suavizado, del que salen los tramos:
- *   S01 → S02: el cubo se abre y va al centro, rodeando el texto.
- *   S02 → S03: viaja hasta el lugar de la miniatura, que aparece en el medio.
- *   Fin de S03: la miniatura se va.
- *   S04: se arma de abajo hacia arriba, una capa por paso (misma cuenta que el texto, lib/pasos.ts).
+ *   S01 → S02: el cubo se achica y se calma, a la derecha.
+ *   S03 fija: avance lineal de 0 a 1 (ScrollTrigger mide dónde empieza y termina). Las fases de la
+ *     pared (aplanar, girar, cerrar) salen de ese avance en pared.ts.
+ *   Fin de S03: la pared viaja al lugar del cubo de S04.
+ *   S04 fija: la pared vuelve a ser cubo, una capa por paso (misma cuenta que el texto, lib/pasos.ts).
  *   S05: armado entero, con el núcleo más encendido. Con el cursor sobre el botón respira más rápido.
- * Cada tramo usa la curva de controles (ease-in-out). No toca el scroll: la página baja normal
- * y el cubo la alcanza de a poco, arrancando y frenando sin tirones (un resorte sin rebote).
+ * No toca el scroll: la página baja normal y el cubo la alcanza de a poco, arrancando y frenando
+ * sin tirones (un resorte sin rebote, en lugar de scrub). Va y vuelve igual.
  * El clic en el cubo armado baja hasta S02 con ScrollToPlugin; tocar la rueda o el dedo lo corta.
- * Con movimiento reducido no hay viaje: el CSS funde el cubo y A01 (--fundido-cubo y --fundido).
+ * Con movimiento reducido el recorrido es el mismo: cubo.ts funde las piezas en lugar de moverlas.
  */
 import { gsap } from 'gsap';
 import { ScrollToPlugin } from 'gsap/ScrollToPlugin';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { cubo } from '../config/controles';
-import { alCambiarMovimiento, esFundido, estaQuieto } from '../lib/movimiento';
+import { alCambiarMovimiento, estaQuieto } from '../lib/movimiento';
 import type { CuboInicio, Recorrido } from './inicio';
 
 const { recorrido: tramos, respiracion, clic } = cubo;
@@ -37,7 +38,7 @@ function arribaEnPagina(elemento: HTMLElement): number {
 }
 
 /**
- * @param cuboInicio null si no hay WebGL: igual se conecta el fundido, que no lo necesita.
+ * @param cuboInicio null si no hay WebGL: no hay nada que mover, solo el ritmo y el video.
  * Devuelve la función que suelta los triggers y las escuchas.
  */
 export function conectarRecorrido(cuboInicio: CuboInicio | null): () => void {
@@ -52,28 +53,21 @@ export function conectarRecorrido(cuboInicio: CuboInicio | null): () => void {
   }
 
   gsap.registerPlugin(ScrollTrigger, ScrollToPlugin);
-  const raiz = document.documentElement;
   const curva = gsap.parseEase(tramos.ease);
+
+  // S03 y S04 quedan fijas mientras su contenedor pasa: ScrollTrigger mide dónde empieza y termina.
+  const fijaS03 = ScrollTrigger.create({ trigger: proyectos, start: 'top top', end: 'bottom bottom' });
+  const fijaS04 = proceso
+    ? ScrollTrigger.create({ trigger: proceso, start: 'top top', end: 'bottom bottom' })
+    : null;
 
   // Marcas en píxeles de scroll. Se miden de nuevo en cada refresh de ScrollTrigger.
   let alto = window.innerHeight;
   let fijaEnfoque = 0;
-  let finEnfoque = 0;
-  let fijaProyectos = 0;
-  let finProyectos = 0;
-  let fijaProceso = Number.POSITIVE_INFINITY;
-  let finProceso = Number.POSITIVE_INFINITY;
   let fijaContacto = Number.POSITIVE_INFINITY;
   const medir = (): void => {
     alto = window.innerHeight;
     fijaEnfoque = arribaEnPagina(enfoque);
-    finEnfoque = fijaEnfoque + enfoque.offsetHeight - alto;
-    fijaProyectos = arribaEnPagina(proyectos);
-    finProyectos = fijaProyectos + proyectos.offsetHeight - alto;
-    if (proceso) {
-      fijaProceso = arribaEnPagina(proceso);
-      finProceso = fijaProceso + proceso.offsetHeight - alto;
-    }
     // S05 es la última: puede no llegar arriba de todo. Se toma lo que alcance el scroll.
     if (contacto) fijaContacto = Math.min(arribaEnPagina(contacto), ScrollTrigger.maxScroll(window));
   };
@@ -82,55 +76,38 @@ export function conectarRecorrido(cuboInicio: CuboInicio | null): () => void {
   const tramo = (scroll: number, desde: number, hasta: number): number =>
     curva(limitar((scroll - desde) / Math.max(1, hasta - desde)));
 
+  /** Avance lineal mientras la escena está fija: las fases y las capas ya llevan su curva. */
+  const avanceFija = (scroll: number, trigger: ScrollTrigger | null): number =>
+    trigger ? limitar((scroll - trigger.start) / Math.max(1, trigger.end - trigger.start)) : 0;
+
   // El scroll suavizado: un resorte sin rebote lo lleva a la posición real.
   // A diferencia de scrub (que sale de golpe y frena), arranca y frena de a poco.
   let suavizado = window.scrollY;
   let velocidad = 0;
   let enMarcha = false;
   const estado: Recorrido = {
-    apertura: 0,
-    aperturaPiezas: 0,
+    enfoque: 0,
+    pared: 0,
     armado: 0,
-    centrado: 0,
-    pasaje: 0,
     deja: 0,
     contacto: 0,
-    desplazamiento: 0,
     velocidad: 0,
   };
 
   const aplicar = (): void => {
     const scroll = suavizado;
-    const abre = tramo(scroll, fijaEnfoque - tramos.abre[0] * alto, fijaEnfoque - tramos.abre[1] * alto);
-    const pasaje = tramo(
-      scroll,
-      fijaProyectos - tramos.pasaje[0] * alto,
-      fijaProyectos - tramos.pasaje[1] * alto,
-    );
-    const deja = tramo(scroll, finProyectos + tramos.deja[0] * alto, finProyectos + tramos.deja[1] * alto);
-    // Lineal, como la línea de tiempo de los pasos: cada capa ya lleva su curva.
-    const armado = limitar((scroll - fijaProceso) / Math.max(1, finProceso - fijaProceso));
-    estado.apertura = abre * (1 - armado);
-    estado.aperturaPiezas = abre;
-    estado.armado = armado;
-    estado.centrado = abre * (1 - pasaje);
-    estado.pasaje = pasaje;
-    estado.deja = deja;
+    estado.enfoque = tramo(scroll, fijaEnfoque - tramos.enfoque[0] * alto, fijaEnfoque - tramos.enfoque[1] * alto);
+    estado.pared = avanceFija(scroll, fijaS03);
+    estado.deja = tramo(scroll, fijaS03.end + tramos.deja[0] * alto, fijaS03.end + tramos.deja[1] * alto);
+    estado.armado = avanceFija(scroll, fijaS04);
     estado.contacto = tramo(
       scroll,
       fijaContacto - tramos.contacto[0] * alto,
       fijaContacto - tramos.contacto[1] * alto,
     );
-    // El texto de S02 queda fijo entre fijaEnfoque y finEnfoque; antes viene de abajo y después se va.
-    estado.desplazamiento =
-      scroll < fijaEnfoque ? fijaEnfoque - scroll : scroll > finEnfoque ? finEnfoque - scroll : 0;
     // En pantallas por segundo: lo usa la estela de las piezas.
     estado.velocidad = velocidad / alto;
     cuboInicio?.fijarRecorrido(estado);
-
-    const fundido = esFundido();
-    raiz.style.setProperty('--fundido-cubo', fundido ? String(estado.apertura) : '0');
-    raiz.style.setProperty('--fundido', fundido ? String(pasaje * (1 - deja)) : '0');
   };
   // Al pausar o reanudar, el fundido aparece o se va aunque no haya scroll.
   const dejarDeEscuchar = alCambiarMovimiento(aplicar);
@@ -216,6 +193,8 @@ export function conectarRecorrido(cuboInicio: CuboInicio | null): () => void {
 
   return () => {
     ritmo.kill();
+    fijaS03.kill();
+    fijaS04?.kill();
     boton?.removeEventListener('pointerenter', alEntrarBoton);
     boton?.removeEventListener('pointerleave', alSalirBoton);
     gsap.ticker.remove(alCuadro);
@@ -225,7 +204,5 @@ export function conectarRecorrido(cuboInicio: CuboInicio | null): () => void {
     ScrollTrigger.removeEventListener('refresh', alRefrescar);
     observadorVideo?.disconnect();
     dejarDeEscuchar();
-    raiz.style.removeProperty('--fundido-cubo');
-    raiz.style.removeProperty('--fundido');
   };
 }

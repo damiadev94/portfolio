@@ -98,8 +98,6 @@ function crearEstudio(): { escena: Scene; soltar(): void } {
 export class Escena {
   private readonly renderer: WebGLRenderer;
   private readonly escena = new Scene();
-  /** Lo que va encima de los efectos: nítido, sin grano, viñeta ni mapeo de tono. */
-  private readonly encima = new Scene();
   private readonly camara = new PerspectiveCamera(camara.fov, 1, camara.near, camara.far);
   private readonly soltables: { dispose(): void }[] = [];
   private readonly luzNucleo: PointLight;
@@ -117,7 +115,6 @@ export class Escena {
   private alto = 1;
   private zona: Zona = { x: 0, y: 0, ancho: 1, alto: 1 };
   private distanciaBase: number = camara.distanciaMin;
-  private centrado = 0;
   private escalaPixel = 0;
   private distancia: number = camara.distanciaMin;
   private centroX = 0;
@@ -168,7 +165,7 @@ export class Escena {
     contraluz.position.set(...luz.contraluz.position);
     this.escena.add(contraluz);
 
-    // Luz acento que sale del centro. Crece cuando el cubo se abre.
+    // Luz acento que sale del centro. En S03 pasa detrás de la pared.
     this.luzNucleo = new PointLight(
       cubo.nucleo.luz.color,
       cubo.nucleo.luz.intensity,
@@ -211,11 +208,6 @@ export class Escena {
     this.escena.add(objeto);
   }
 
-  /** Se dibuja después de los efectos y encima de todo. */
-  agregarEncima(objeto: Object3D): void {
-    this.encima.add(objeto);
-  }
-
   /** Ajusta el tamaño del canvas y la distancia para que el cubo entre en la zona. */
   encuadrar(ancho: number, alto: number, zona: Zona): void {
     this.renderer.setSize(ancho, alto, false);
@@ -243,16 +235,6 @@ export class Escena {
   }
 
   /**
-   * 0 deja el cubo en su zona; 1 lo lleva al centro de la pantalla (S02).
-   * setViewOffset corre el centro de la imagen sin deformar la perspectiva.
-   */
-  centrar(valor: number): void {
-    if (valor === this.centrado) return;
-    this.centrado = valor;
-    this.aplicarCamara();
-  }
-
-  /**
    * Plano de la escena: altura de la cámara (fracción de la distancia, como `camara.elevacion`)
    * y distancia (veces la normal). S04 y S05 tienen el suyo.
    */
@@ -263,10 +245,9 @@ export class Escena {
     this.aplicarCamara();
   }
 
+  /** setViewOffset corre el centro de la imagen al centro de la zona sin deformar la perspectiva. */
   private aplicarCamara(): void {
-    const t = this.centrado;
-    const distancia =
-      this.distanciaBase * (1 + (cubo.enfoque.distanciaCamara - 1) * t) * this.factorDistancia;
+    const distancia = this.distanciaBase * this.factorDistancia;
     this.distancia = distancia;
     this.escalaPixel = (2 * distancia * this.tangente) / this.alto;
     // Negativa, mira desde abajo.
@@ -274,10 +255,8 @@ export class Escena {
     this.camara.position.set(0, altura, distancia);
     this.camara.lookAt(0, 0, 0);
 
-    const zonaX = this.zona.x + this.zona.ancho / 2;
-    const zonaY = this.zona.y + this.zona.alto / 2;
-    this.centroX = zonaX + (this.ancho / 2 - zonaX) * t;
-    this.centroY = zonaY + (this.alto / 2 - zonaY) * t;
+    this.centroX = this.zona.x + this.zona.ancho / 2;
+    this.centroY = this.zona.y + this.zona.alto / 2;
     this.camara.setViewOffset(
       this.ancho,
       this.alto,
@@ -318,10 +297,10 @@ export class Escena {
     return this.centroY;
   }
 
-  /** 0 armado, 1 abierto. `extra` suma la reacción al cursor, en fracción. */
-  iluminarNucleo(apertura: number, extra = 0): void {
-    const { intensity, intensityAbierto } = cubo.nucleo.luz;
-    this.luzNucleo.intensity = (intensity + (intensityAbierto - intensity) * apertura) * (1 + extra);
+  /** Intensidad y lugar de la luz del núcleo, en coordenadas de la escena (0 es el centro del cubo). */
+  iluminarNucleo(intensidad: number, posicion: Vector3): void {
+    this.luzNucleo.intensity = intensidad;
+    this.luzNucleo.position.copy(posicion);
   }
 
   /**
@@ -339,11 +318,6 @@ export class Escena {
     this.luzCursor.position.copy(origin).addScaledVector(direction, largo);
   }
 
-  /** Deja el objeto de frente a la cámara. */
-  mirarCamara(objeto: Object3D): void {
-    objeto.quaternion.copy(this.camara.quaternion);
-  }
-
   /** Orientación de la cámara, para objetos que la miran. */
   get orientacionCamara(): Quaternion {
     return this.camara.quaternion;
@@ -352,21 +326,6 @@ export class Escena {
   private apuntar(x: number, y: number, ancho: number, alto: number): void {
     this.puntero.set((x / ancho) * 2 - 1, -(y / alto) * 2 + 1);
     this.rayo.setFromCamera(this.puntero, this.camara);
-  }
-
-  /** Si el punto de la pantalla, en píxeles CSS del canvas, cae sobre el objeto. */
-  toca(
-    x: number,
-    y: number,
-    ancho: number,
-    alto: number,
-    objeto: Object3D,
-    filtro?: (u: number, v: number) => boolean,
-  ): boolean {
-    this.apuntar(x, y, ancho, alto);
-    const impacto = this.rayo.intersectObject(objeto, false)[0];
-    if (!impacto) return false;
-    return !filtro || !impacto.uv || filtro(impacto.uv.x, impacto.uv.y);
   }
 
   /**
@@ -391,7 +350,6 @@ export class Escena {
     return this.rayo.ray.intersectBox(caja, destino) !== null;
   }
 
-  /** `segundos` mueve el grano: con el mismo valor queda quieto. */
   /**
    * Distancia entre el rayo del cursor y el centro del objeto, en coordenadas propias del objeto.
    * `destino` recibe el punto del rayo más cercano a ese centro.
@@ -411,11 +369,9 @@ export class Escena {
     return destino.length();
   }
 
+  /** `segundos` mueve el grano: con el mismo valor queda quieto. */
   dibujar(segundos: number): void {
     this.post.dibujar(segundos);
-    this.renderer.autoClear = false;
-    this.renderer.render(this.encima, this.camara);
-    this.renderer.autoClear = true;
   }
 
   soltar(): void {

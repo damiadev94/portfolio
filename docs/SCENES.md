@@ -1,7 +1,7 @@
 # Escenas: Damian Larocca
 
 **Estado:** aprobado como base, se ajusta en el Gate P · **Gate B2:** 2026-12-17 (segunda versión, concepto “Cubo”)
-**Arco:** un cubo entero → se abre, rodea la idea y muestra lo que tiene adentro → se vuelve a armar, pieza por pieza, junto al contacto.
+**Arco:** un cubo entero → se calma → se aplana en una pared y la imagen del proyecto se arma en sus piezas → se vuelve a armar, capa por capa, hasta el contacto. (Cambio del 2026-12-19, auditoría y prototipo `prototipos/apertura-pared`.)
 **Picos:** S01 y S03. S05, más suave.
 
 ## Páginas
@@ -18,9 +18,9 @@ Un solo canvas fijo detrás de todo el inicio. El cubo es el mismo objeto en tod
 | ID | Escena | Ritmo | Qué hace el cubo | Técnica |
 |---|---|---|---|---|
 | S01 | Hero | Pico | Respira, se puede arrastrar y reacciona al cursor | Three.js |
-| S02 | Enfoque | Calma | Se abre, va al centro y rodea el texto. Respira más lento | Three.js + GSAP ScrollTrigger |
-| S03 | Proyectos | Pico | Viaja abierto hasta la miniatura de cada proyecto y la rodea, con la nebulosa detrás | Three.js + video + GSAP ScrollTrigger |
-| S04 | Cómo trabajo | Calma | Se vuelve a armar por capas, una por paso | Three.js + GSAP ScrollTrigger |
+| S02 | Enfoque | Calma | Entero, más chico (70 %) y a la derecha. Respira más lento | Three.js + GSAP ScrollTrigger |
+| S03 | Proyectos | Pico | Se aplana en una pared; cada pieza gira y muestra su parte de la imagen; se cierra y la imagen queda limpia | Three.js + video + GSAP ScrollTrigger |
+| S04 | Cómo trabajo | Calma | La pared se vuelve a armar como cubo, una capa por paso | Three.js + GSAP ScrollTrigger |
 | S05 | Contacto | Pico suave | Armado entero, núcleo encendido | Three.js |
 
 **Prueba del Gate P:** S01, el paso por S02 y la apertura de S03 con la miniatura de Caudal (A01), con pausa, movimiento reducido y versión sin WebGL, en computadora y en un teléfono real.
@@ -43,8 +43,8 @@ Un solo canvas fijo detrás de todo el inicio. El cubo es el mismo objeto en tod
 | Dedo | Arrastrar en horizontal gira el cubo. El scroll vertical queda libre. Inclinar el teléfono lo gira un poco (en iPhone, con permiso al primer toque). Mantener apretado también lo carga |
 | Si nadie lo usa | Gira solo, muy lento, y respira |
 | Scroll | El texto sube normal. El cubo queda fijo en su lugar |
-| Técnica | Three.js: 512 piezas (8 × 8 × 8) en una sola malla instanciada, con luz y sombra. CSS no puede hacer volumen ni luz |
-| Celular | 343 piezas (7 × 7 × 7). Cubo arriba, texto abajo |
+| Técnica | Three.js: 1728 piezas (12 × 12 × 12) en una sola malla instanciada, con luz y sombra. Es la cantidad que llena exacto la pared de S03. CSS no puede hacer volumen ni luz |
+| Celular | 512 piezas (8 × 8 × 8). Cubo arriba, texto abajo |
 | Versión quieta | Cubo armado, sin respirar, y todo el texto |
 | Sin WebGL | Imagen A02 del cubo |
 | Assets | A02 |
@@ -61,9 +61,9 @@ Un solo canvas fijo detrás de todo el inicio. El cubo es el mismo objeto en tod
 > **Imágenes propias.** Dirijo y produzco las imágenes y los videos de cada escena.
 > **Código liviano.** Uso la técnica más simple que logre la escena, para que cargue rápido en un celular.
 
-- **Cubo:** al llegar, se abre y viaja al centro de la pantalla con una curva suave. Sus piezas rodean el texto sin taparlo. Respira más lento. Adentro, la nebulosa queda tenue para no restarle contraste al texto. (Cambio del 2026-12-18; antes solo respiraba más lento.)
-- **Texto:** al centro, en las columnas 4 a 9. Entra de a una línea atado al scroll (fundido y 24 px hacia arriba): al bajar aparece, al subir se va. Ya está entero cuando la escena queda fija, una pantalla. Lo mismo en S03.
-- **Versión quieta:** el cubo se funde y queda solo el texto.
+- **Cubo:** en calma. Queda entero, se achica al 70 % y queda a la derecha (en el celular, arriba del texto). Respira más lento. Es la calma que hace que S03 pegue. (Cambio del 2026-12-19, auditoría: el anillo de piezas alrededor del texto tapaba la etiqueta y competía con la lectura.)
+- **Texto:** en las columnas 1 a 6, alineado a la izquierda, como el resto. En el celular, abajo. Entra de a una línea atado al scroll (fundido y 24 px hacia arriba): al bajar aparece, al subir se va. Ya está entero cuando la escena queda fija, una pantalla. Lo mismo en S03.
+- **Versión quieta:** el cubo armado, chico, sin respirar.
 - **Ancla:** `#enfoque`
 
 ## S03. Proyectos
@@ -76,15 +76,15 @@ Un solo canvas fijo detrás de todo el inicio. El cubo es el mismo objeto en tod
 | Campo | Contenido |
 |---|---|
 | Qué entiende la visita | Un caso de su trabajo, aclarado como ficticio |
-| Scroll | El cubo llega abierto desde S02 y viaja, con ease-in-out, hasta el lugar de la miniatura. Las piezas la rodean, la nebulosa brilla detrás y la miniatura aparece en el centro. Al salir, se vuelve a armar. Con más proyectos, viaja de una miniatura a la otra |
-| Cursor | V01 corre solo; con el cursor encima, la posición horizontal elige el momento del video. Clic en la miniatura abre la página del proyecto, y la miniatura crece hasta su lugar en la página nueva |
-| Dedo | Tocar la miniatura abre el proyecto |
-| Con un solo proyecto | Una apertura. La escena dura 150vh |
-| Técnica | Three.js para el cubo y la miniatura como textura de video. GSAP ScrollTrigger maneja la apertura |
-| Versión quieta | La miniatura A01, sin cubo alrededor |
+| Scroll | La escena queda fija, con el texto de Caudal a la izquierda desde el primer momento. Según el avance: 0,03–0,36 el cubo se aplana en una pared (cada pieza con retardo según su distancia al centro y un arco hacia la cámara); 0,30–0,62 cada pieza gira y muestra su parte de A01/V01, del centro hacia afuera; 0,64–0,84 las piezas se cierran y la imagen queda limpia. El núcleo pasa detrás de la pared, como contraluz. Al salir, la pared espera y en S04 vuelve a ser cubo. Va y vuelve con el scroll |
+| Cursor | V01 corre solo con la pared a la vista; con el cursor sobre la imagen limpia, la posición horizontal elige el momento del video. Clic en la imagen abre la página del proyecto, y la imagen crece hasta su lugar en la página nueva |
+| Dedo | Tocar la imagen limpia abre el proyecto |
+| Con un solo proyecto | Una apertura. La escena dura 440vh (`cubo.pared.largo`) |
+| Técnica | La pared es la misma malla instanciada: 32 × 18 × 3 en computadora, 16 × 8 × 4 en celular (x del cubo → columna, y → fila, z → capa). Solo la capa de adelante muestra la imagen, en la cara frontal de cada pieza (atributo por instancia y onBeforeCompile). En el celular la pared es 2:1 y la imagen se recorta, no se deforma. ScrollTrigger mide la escena fija y un resorte sin rebote suaviza el avance |
+| Versión quieta | Con movimiento reducido, la pared se arma igual con el scroll, pero sin arco ni giros: cada pieza se achica en el cubo y crece en la pared, ya de frente. Con pausa se mueve igual, sin video ni respiración. Sin WebGL, A01 en HTML |
 | Assets | A01, V01 |
 | Peso máximo | V01: 1,5 MB en computadora, 800 KB en celular. Se carga recién al acercarse a la escena |
-| Lista cuando | La apertura va y vuelve con el scroll sin saltos, y ninguna pieza tapa el texto |
+| Lista cuando | La apertura va y vuelve con el scroll sin saltos, la pared no tapa el texto en ninguna fase (máximo 46 % del ancho, pegada a la derecha; en el celular, arriba) y la imagen queda limpia al final |
 | Ancla | `#proyectos` |
 
 ## S04. Cómo trabajo
@@ -97,7 +97,7 @@ Un solo canvas fijo detrás de todo el inicio. El cubo es el mismo objeto en tod
 > 4. **Prueba.** Ves el hero funcionando en tu teléfono antes de construir el resto.
 > 5. **Desarrollo.** El sitio completo, rápido y con versión quieta para quien prefiere sin movimiento.
 
-- **Cubo:** se vuelve a armar en cinco capas, de abajo hacia arriba. Cada paso que entra en pantalla agrega una capa. Es la idea en literal: el sitio se arma pieza por pieza.
+- **Cubo:** la pared de S03 se vuelve a armar como cubo en cinco capas, de abajo hacia arriba. Cada paso que entra en pantalla devuelve una capa y el cubo recupera su tamaño. Es la idea en literal: el sitio se arma pieza por pieza.
 - **Versión quieta:** cubo armado.
 - **Ancla:** `#proceso`
 

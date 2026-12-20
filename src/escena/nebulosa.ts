@@ -1,6 +1,6 @@
 /**
  * Nebulosa: un brillo del acento adentro del cubo.
- * Armado se insinúa entre las piezas; al abrirse queda al descubierto, detrás de la miniatura.
+ * Armado se insinúa entre las piezas. En la pared de S03 se apaga.
  * Son unos pocos planos de frente a la cámara con nubes de ruido. Suman luz: no tapan nada.
  * Un solo color: lo más brillante se aclara hacia blanco, como una luz fluorescente. Sin posproceso.
  * Con el cursor sobre el cubo armado se enciende más: se ve por el cráter.
@@ -121,24 +121,13 @@ export class Nebulosa {
 
   /**
    * @param segundos tiempo de la respiración: quieto, la nebulosa también.
-   * @param apertura de 0 a 1.
-   * @param conMiniatura de 0 a 1: abierta en S03. Ahí brilla del todo, detrás de la miniatura.
-   *   En S02 queda tenue, porque está detrás del texto.
+   * @param visible de 0 a 1: en la pared de S03 se apaga (la luz del núcleo pasa detrás).
    * @param mirada orientación de la cámara, para que cada plano quede de frente.
    * @param extra intensidad que se suma: el cursor sobre el cubo armado y la llegada a S05.
    */
-  actualizar(
-    segundos: number,
-    apertura: number,
-    conMiniatura: number,
-    mirada: Quaternion,
-    extra: number,
-  ): void {
-    const conTexto =
-      nebulosa.intensidad + (nebulosa.intensidadTexto - nebulosa.intensidad) * apertura;
-    const intensidad =
-      conTexto + (nebulosa.intensidadAbierta - conTexto) * conMiniatura + extra;
-    const tamano = nebulosa.tamano + (nebulosa.tamanoAbierto - nebulosa.tamano) * apertura;
+  actualizar(segundos: number, visible: number, mirada: Quaternion, extra: number): void {
+    const intensidad = (nebulosa.intensidad + extra) * visible;
+    const tamano = nebulosa.tamano;
     const tiempo = segundos * nebulosa.velocidad;
     for (let capa = 0; capa < this.planos.length; capa++) {
       const plano = this.planos[capa];

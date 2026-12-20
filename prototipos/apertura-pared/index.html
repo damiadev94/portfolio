@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prototipo apertura en pared</title>
+<meta name="claude:search" content="Prototipo de scroll para un portfolio web: un cubo hecho de cientos de cubos chicos se aplana en una pared al bajar, y la imagen de un proyecto se arma girando pieza por pieza hasta quedar limpia. Al seguir bajando, la pared se vuelve a armar como cubo. Estética oscura, piezas metálicas con luz y acento verde azulado.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Funnel+Display:wght@500&family=Funnel+Sans:wght@400;500;600&family=Instrument+Serif:ital@1&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#07090a;--ink:#e9eeed;--ink2:#8d9997;--ac:#36dcc0;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Funnel Sans",system-ui,sans-serif;overflow-x:clip}
+canvas#gl{position:fixed;inset:0;width:100vw;height:100vh;display:block;cursor:grab;touch-action:pan-y}
+canvas#gl:active{cursor:grabbing}
+nav{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:20px clamp(16px,4vw,48px);z-index:5;font-size:14px;background:linear-gradient(#07090ae6,#07090a00)}
+nav b{font-weight:600}
+nav a{color:var(--ink);text-decoration:none;margin-left:24px;opacity:.85}
+.sc{position:relative;z-index:2;min-height:100vh;padding:96px clamp(16px,4vw,48px) 12vh;display:flex;flex-direction:column;justify-content:center;pointer-events:none}
+.sc>*{pointer-events:auto;max-width:min(46vw,620px)}
+h1{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+h2{font-family:"Funnel Display",sans-serif;font-weight:500;font-size:clamp(38px,5.4vw,88px);line-height:.98;letter-spacing:-.035em;margin:0 0 18px}
+h2 em{font-family:"Instrument Serif",serif;font-weight:400;font-style:italic;letter-spacing:-.01em;color:var(--ac)}
+p{color:var(--ink2);margin:0 0 24px;max-width:44ch}
+.tag{font-size:14px;color:var(--ink2);margin-bottom:14px}
+.btn{display:inline-flex;gap:10px;background:var(--ac);color:#04110e;padding:15px 22px;font-weight:600;text-decoration:none;width:max-content;transition:gap .2s cubic-bezier(.16,1,.3,1)}
+.btn:hover{gap:16px}
+.lnk{color:var(--ink);text-decoration:none;font-weight:500;background:linear-gradient(var(--ac),var(--ac)) 0 100%/100% 1px no-repeat;padding-bottom:2px;width:max-content}
+.hint{font-size:13px;color:var(--ink2);margin-top:18px}
+ul{list-style:none;padding:0;margin:8px 0 0;border-top:1px solid #1c2425}
+li{padding:14px 0;border-bottom:1px solid #1c2425;color:var(--ink2);max-width:52ch}
+li b{color:var(--ink);font-weight:600}
+.pin{position:relative;height:440vh}
+.pin>.sc{position:sticky;top:0;height:100vh;min-height:0}
+a:focus-visible,button:focus-visible{outline:2px solid var(--ac);outline-offset:4px}
+.ui{position:fixed;left:clamp(16px,4vw,48px);right:clamp(16px,4vw,48px);bottom:12px;z-index:5;display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--ink2);pointer-events:none}
+.ui button{pointer-events:auto;background:#0d1112cc;border:1px solid #1d2526;color:var(--ink);font:inherit;cursor:pointer;min-height:44px;padding:0 14px}
+.note{position:fixed;top:68px;right:clamp(16px,4vw,48px);z-index:5;font-size:13px;color:var(--ink2);background:#0d1112d9;padding:8px 12px;border:1px solid #1d2526;max-width:calc(100vw - 32px)}
+.note b{color:var(--ac);font-weight:600}
+@media(max-width:700px){
+  .sc{justify-content:flex-end;padding-bottom:84px}
+  .sc>*{max-width:100%}
+  .sc::before{content:"";position:absolute;inset:auto 0 0 0;height:62%;background:linear-gradient(#07090a00,#07090af0 38%);z-index:-1;pointer-events:none}
+  h2{font-size:clamp(34px,10vw,48px)}
+  nav a{margin-left:14px}
+  .note{top:58px;font-size:12px}
+}
+</style>
+</head>
+<body>
+<canvas id="gl" aria-hidden="true"></canvas>
+<nav><b>Damian Larocca</b><div><a href="#proyectos">Proyectos</a><a href="#contacto">Contacto</a></div></nav>
+<div class="note"><b>Prototipo</b> · apertura en pared · <span id="ph">Hero</span></div>
+
+<main>
+<section class="sc" id="inicio">
+  <h1>Damian Larocca</h1>
+  <div class="tag">Damian Larocca · Diseño y desarrollo web · Argentina</div>
+  <h2>Sitios web con <em>experiencia inmersiva</em></h2>
+  <p>Cada sitio que hago se arma pieza por pieza: la idea, las imágenes y el código.</p>
+  <a class="btn" href="https://wa.link/ujx0c6" target="_blank" rel="noopener">Escribime por WhatsApp <span aria-hidden="true">→</span></a>
+  <div class="hint">Arrastrá el cubo · Bajá para ver un proyecto</div>
+</section>
+
+<section class="sc" id="enfoque">
+  <div class="tag">Enfoque</div>
+  <h2>Un sitio que se recorre, <em>no que se hojea</em></h2>
+  <p>La mayoría de las webs muestran todo junto. Yo armo un recorrido: cada pantalla dice una sola cosa y el movimiento está para explicarla, no para adornarla.</p>
+  <ul>
+    <li><b>Idea primero.</b> Antes de diseñar, la marca tiene que entrar en una frase.</li>
+    <li><b>Imágenes propias.</b> Dirijo y produzco las imágenes y los videos de cada escena.</li>
+    <li><b>Código liviano.</b> Uso la técnica más simple que logre la escena.</li>
+  </ul>
+</section>
+
+<div class="pin" id="proyectos">
+  <section class="sc">
+    <div class="tag">Proyecto 01 · Marca ficticia</div>
+    <h2>Caudal, <em>ríos que perdieron el rumbo</em></h2>
+    <p>Clínica de flebología. Cómo hablar de várices con gente que llega con vergüenza o miedo, sin asustar ni prometer.</p>
+    <a class="lnk" href="#proyectos">Ver el proyecto →</a>
+  </section>
+</div>
+
+<section class="sc" id="contacto">
+  <div class="tag">Contacto</div>
+  <h2>Contame qué tiene que decir <em>tu marca</em></h2>
+  <p>Escribime y vemos si un recorrido así le sirve a tu proyecto.</p>
+  <a class="btn" href="https://wa.link/ujx0c6" target="_blank" rel="noopener">Escribime por WhatsApp <span aria-hidden="true">→</span></a>
+</section>
+</main>
+
+<div class="ui"><span id="fps"></span><button id="pause" type="button">Pausar movimiento</button></div>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
+{
+const $=id=>document.getElementById(id);
+const cv=$('gl'),reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const mobile=innerWidth<700;
+
+// ---------- escena ----------
+const R=new THREE.WebGLRenderer({canvas:cv,antialias:true});
+R.setPixelRatio(Math.min(devicePixelRatio,1.5));
+R.toneMapping=THREE.ACESFilmicToneMapping;R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x07090a);scene.fog=new THREE.Fog(0x07090a,13,30);
+const pm=new THREE.PMREMGenerator(R);scene.environment=pm.fromScene(new RoomEnvironment(),.04).texture;scene.environmentIntensity=.6;
+const cam=new THREE.PerspectiveCamera(35,1,.1,100);
+scene.add(new THREE.AmbientLight(0xaabbbb,.12));
+const key=new THREE.DirectionalLight(0xfff4e8,2.4);key.position.set(-5,8,7);key.castShadow=true;key.shadow.mapSize.set(1024,1024);
+Object.assign(key.shadow.camera,{left:-8,right:8,top:8,bottom:-8});key.shadow.bias=-.0005;scene.add(key);
+const core=new THREE.PointLight(0x36dcc0,0,10,1.4);scene.add(core);
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(90,90),new THREE.MeshStandardMaterial({color:0x050607,roughness:.85,metalness:0,envMapIntensity:0}));
+floor.rotation.x=-Math.PI/2;floor.position.y=-3.4;floor.receiveShadow=true;scene.add(floor);
+
+// ---------- piezas: cubo n³ que se reparte en una pared WW × WH × WD ----------
+const n=mobile?8:12,N=n*n*n,WW=mobile?16:32,WH=mobile?8:18,WD=N/(WW*WH);
+const G=2.4/(n-1),B=G*.82;
+const geo=new RoundedBoxGeometry(B,B,B,2,B*.14);
+const aImg=new Float32Array(N*3);geo.setAttribute('aImg',new THREE.InstancedBufferAttribute(aImg,3));
+const mat=new THREE.MeshStandardMaterial({color:0xffffff,metalness:.7,roughness:.32});
+const AS='';
+const img=new THREE.TextureLoader().load(AS+'a01-miniatura.jpg');img.colorSpace=THREE.SRGBColorSpace;
+const U={uTex:{value:img},uMix:{value:0},uClose:{value:0},uB:{value:B},uCell:{value:new THREE.Vector2(1/WW,1/WH)},uCrop:{value:new THREE.Vector4(0,0,1,1)}};
+mat.onBeforeCompile=s=>{
+  Object.assign(s.uniforms,U);
+  s.vertexShader='attribute vec3 aImg;uniform float uB;uniform float uClose;varying vec3 vImg;varying vec2 vLoc;varying float vFace;\n'+
+    s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvImg=aImg;vLoc=position.xy/uB+.5;vFace=smoothstep(mix(.55,-.3,uClose),mix(.95,.35,uClose),normal.z)*aImg.z;');
+  s.fragmentShader='uniform sampler2D uTex;uniform float uMix;uniform vec2 uCell;uniform vec4 uCrop;varying vec3 vImg;varying vec2 vLoc;varying float vFace;\n'+
+    s.fragmentShader.replace('#include <tonemapping_fragment>','#include <tonemapping_fragment>\nfloat fImg=vFace*uMix;\nif(fImg>0.){vec2 iuv=uCrop.xy+(vImg.xy+clamp(vLoc,0.,1.)*uCell)*uCrop.zw;vec3 im=texture2D(uTex,iuv).rgb;gl_FragColor.rgb=mix(gl_FragColor.rgb,im+gl_FragColor.rgb*.06,fImg);}');
+};
+const mesh=new THREE.InstancedMesh(geo,mat,N);mesh.castShadow=true;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);mesh.frustumCulled=false;scene.add(mesh);
+
+const cp=[],shell=[],rnd=[],dc=[],wc=[],wr=[],wd=[],dr=[];
+for(let i=0;i<n;i++)for(let j=0;j<n;j++)for(let k=0;k<n;k++){
+  cp.push(new THREE.Vector3(i*G-1.2,j*G-1.2,k*G-1.2));
+  shell.push(i==0||j==0||k==0||i==n-1||j==n-1||k==n-1?1:0);rnd.push(Math.random());}
+// asignación coherente: x del cubo → columna, y → fila, z → capa (la de adelante muestra la imagen)
+const ids=[...Array(N).keys()].map(q=>[q,cp[q].x+(rnd[q]-.5)*G*1.4]).sort((a,b)=>a[1]-b[1]).map(a=>a[0]);
+const perCol=WH*WD;
+for(let c=0;c<WW;c++){
+  const col=ids.slice(c*perCol,(c+1)*perCol).sort((a,b)=>cp[a].y-cp[b].y);
+  for(let r=0;r<WH;r++){
+    const cell=col.slice(r*WD,(r+1)*WD).sort((a,b)=>cp[b].z-cp[a].z);
+    cell.forEach((q,d)=>{wc[q]=c;wr[q]=r;wd[q]=d;aImg[q*3]=c/WW;aImg[q*3+1]=r/WH;aImg[q*3+2]=d==0?1:0;});
+  }
+}
+const cxm=(WW-1)/2,cym=(WH-1)/2;
+for(let q=0;q<N;q++){
+  dc[q]=Math.min(1,Math.hypot((wc[q]-cxm)/cxm,(wr[q]-cym)/cym)/1.25);
+  dr[q]=Math.min(1,Math.hypot((wc[q]-cxm)/cxm*1.6,(wr[q]-cym)/cym*.9)/1.85);
+}
+const steel=new THREE.Color(0xd5dedd),teal=new THREE.Color(0x36dcc0),cc=new THREE.Color();
+for(let q=0;q<N;q++){const k=1-cp[q].length()/2.08;cc.copy(steel).lerp(teal,shell[q]?0:Math.min(.85,.3+k));mesh.setColorAt(q,cc);}
+
+// ---------- video del proyecto ----------
+const vid=document.createElement('video');
+Object.assign(vid,{src:AS+(mobile?'v01-loop-celular.mp4':'v01-loop.mp4'),muted:true,loop:true,playsInline:true,preload:'auto',crossOrigin:'anonymous'});vid.setAttribute('muted','');
+const vtex=new THREE.VideoTexture(vid);vtex.colorSpace=THREE.SRGBColorSpace;
+vid.addEventListener('playing',()=>{U.uTex.value=vtex});
+
+// ---------- entrada ----------
+let rx=.5,ry=.75,vx=0,vy=.0016,drag=false,lx=0,ly=0,mx=0,my=0;
+cv.addEventListener('pointerdown',e=>{drag=true;lx=e.clientX;ly=e.clientY;cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointermove',e=>{mx=e.clientX/innerWidth*2-1;my=e.clientY/innerHeight*2-1;if(!drag)return;vy=(e.clientX-lx)*.0009;vx=(e.clientY-ly)*.0009;lx=e.clientX;ly=e.clientY});
+addEventListener('pointerup',()=>drag=false);
+
+// ---------- medidas ----------
+let VW=1,VH=1;
+function fit(){R.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.position.set(0,.7,mobile?15:11);cam.lookAt(0,0,0);cam.updateProjectionMatrix();
+  VH=2*Math.tan(THREE.MathUtils.degToRad(17.5))*cam.position.length();VW=VH*cam.aspect;
+  const wa=WW/WH,ia=16/9;U.uCrop.value.set(wa>ia?0:(1-wa/ia)/2,wa>ia?(1-ia/wa)/2:0,wa>ia?1:wa/ia,wa>ia?ia/wa:1);}
+addEventListener('resize',fit);
+const cl=v=>v<0?0:v>1?1:v,sm=v=>{v=cl(v);return v*v*(3-2*v)};
+const sec2=$('enfoque'),pin=$('proyectos'),sec5=$('contacto');
+function raw(){const h=innerHeight,b2=sec2.getBoundingClientRect(),bp=pin.getBoundingClientRect(),b5=sec5.getBoundingClientRect();
+  return[cl(1-b2.top/h),cl(-bp.top/(bp.height-h)),cl(1-b5.top/h)];}
+let S=raw();
+
+// ---------- pausa ----------
+let paused=reduce;const pb=$('pause');const sp=()=>pb.textContent=paused?'Reanudar movimiento':'Pausar movimiento';sp();
+pb.onclick=()=>{paused=!paused;sp();if(!paused){loop()}else{vid.pause();settle()}};
+
+// ---------- cuadro ----------
+const m4=new THREE.Matrix4(),qc=new THREE.Quaternion(),qw=new THREE.Quaternion(),qa=new THREE.Quaternion(),qb=new THREE.Quaternion(),qf=new THREE.Quaternion(),qs=new THREE.Quaternion(),
+  e3=new THREE.Euler(),X=new THREE.Vector3(1,0,0),Y=new THREE.Vector3(0,1,0),p3=new THREE.Vector3(),pw=new THREE.Vector3(),s3=new THREE.Vector3(),
+  cubeC=new THREE.Vector3(),wallC=new THREE.Vector3(),qx90=new THREE.Quaternion().setFromAxisAngle(X,Math.PI/2);
+let T=0;const ph=$('ph');let lastPh='';
+function step(dt){
+  if(!paused)T+=dt;const t=T*.001;
+  const r=raw(),k=Math.min(1,dt*.007);for(let i=0;i<3;i++)S[i]+=(r[i]-S[i])*k;
+  const [s2,p3s,pc]=S;
+  // fases de la escena del proyecto
+  const rev=sm(pc*1.3);
+  const morph=sm((p3s-.03)/.33)*(1-rev);
+  const flipP=cl((p3s-.30)/.32)*(1-rev);
+  const close=sm((p3s-.64)/.2)*(1-rev);
+  U.uMix.value=cl(flipP*5);U.uClose.value=close;
+  // cubo: hero → enfoque (más chico y en calma)
+  if(!drag&&!paused){vx*=.95;vy+=(.0016*(1-.5*s2)-vy)*.02;}else if(!drag){vx*=.9;vy*=.9}
+  rx+=vx*dt/16;ry+=vy*dt/16;rx=Math.max(-1.1,Math.min(1.1,rx));
+  e3.set(rx+my*.06,ry+mx*.1,0);qc.setFromEuler(e3);
+  const cs=(mobile?.95:1.05)*(1-.3*s2);
+  if(mobile)cubeC.set(0,VH*.2+s2*(1-p3s*20>0?1-p3s*20:0)*VH*.32,0);else cubeC.set(VW*(.22+.06*s2),.15,0);
+  const slow=1-.55*s2;
+  const breath=1+(paused?0:Math.sin(t*1.3*slow)*.035);
+  // pared
+  const ww=mobile?VW*.9:Math.min(VW*.46,VH*.72*WW/WH),cw=ww/WW;
+  if(mobile)wallC.set(0,VH*.2,0);else wallC.set(VW/2-VW*.035-ww/2,.2,0);
+  e3.set(my*.05,mx*.07,0);qw.setFromEuler(e3);
+  const fill=.8+.24*close;
+  for(let q=0;q<N;q++){
+    const b=cp[q],d=b.length();
+    const wave=paused?1:Math.sin(t*2.2*slow-d*3.2+rnd[q]*.6);
+    const sCube=cs*(.55+.45*(.5+.5*wave))*(shell[q]?1:.85);
+    const m=sm((morph-(dc[q]*.4+rnd[q]*.2))/.4);
+    const f=sm((flipP-dr[q]*.6-rnd[q]*.12)/.28);
+    // posición en el cubo
+    p3.copy(b).multiplyScalar(breath*cs).applyQuaternion(qc).add(cubeC);
+    // posición en la pared
+    const back=wd[q];
+    pw.set((wc[q]-cxm)*cw,(wr[q]-cym)*cw,-back*cw*(1.05+close*1.6)).applyQuaternion(qw).add(wallC);
+    p3.lerp(pw,m);p3.z+=Math.sin(Math.PI*m)*(.6+rnd[q]*1.4);
+    let s=sCube+(cw*fill/B-sCube)*m;
+    if(back>0)s*=1-close*.55;
+    // giro: en el cubo la cara de la imagen mira abajo; en la pared gira hacia la cámara
+    qa.copy(qc).multiply(qx90);
+    qf.setFromAxisAngle(X,Math.PI/2*(1-f));qb.copy(qw).multiply(qf);
+    qa.slerp(qb,m);
+    qs.setFromAxisAngle(Y,Math.sin(Math.PI*m)*(rnd[q]-.5)*2.4);qa.multiply(qs);
+    s3.setScalar(s);m4.compose(p3,qa,s3);mesh.setMatrixAt(q,m4);
+  }
+  mesh.instanceMatrix.needsUpdate=true;
+  // luz del núcleo: en el cubo adentro; en la pared, detrás (contraluz)
+  core.position.copy(cubeC).lerp(pw.copy(wallC).add(s3.set(0,0,-1.2)),morph);
+  core.intensity=(7+3*Math.sin(t*1.3))*(1-morph)+morph*(22*(1-close)+8);
+  // video solo con la pared a la vista
+  const show=p3s>.2&&p3s<.995&&rev<.9&&!paused;
+  if(show&&vid.paused)vid.play().catch(()=>{});else if(!show&&!vid.paused)vid.pause();
+  // rótulo de fase (solo prototipo)
+  const lab=pc>.15?'se vuelve a armar':p3s>.86?'imagen limpia, lista para el clic':p3s>.62?'3 · las piezas se cierran':p3s>.3?'2 · la imagen se arma pieza por pieza':p3s>.03?'1 · el cubo se aplana en una pared':s2>.5?'enfoque: cubo en calma':'hero';
+  if(lab!==lastPh){ph.textContent=lab;lastPh=lab}
+}
+let raf=0,t0=performance.now(),fr=0,ft=t0;const fe=$('fps');
+function loop(){cancelAnimationFrame(raf);t0=performance.now();const tick=tt=>{const dt=Math.min(40,tt-t0);t0=tt;step(dt);R.render(scene,cam);fr++;if(tt-ft>1000){fe.textContent=fr+' fps · '+N+' piezas';fr=0;ft=tt}if(!paused&&!document.hidden)raf=requestAnimationFrame(tick)};raf=requestAnimationFrame(tick)}
+// con pausa: el scroll sigue moviendo la escena, sin respiración ni giro
+let st=0;function settle(){cancelAnimationFrame(st);let i=0;const go=()=>{step(16);R.render(scene,cam);if(++i<90&&paused)st=requestAnimationFrame(go)};st=requestAnimationFrame(go)}
+addEventListener('scroll',()=>{if(paused)settle()},{passive:true});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!paused)loop()});
+window.__step=(ms)=>{step(ms);R.render(scene,cam)};
+fit();if(paused)settle();else loop();
+}
+</script>
+</body>
+</html>

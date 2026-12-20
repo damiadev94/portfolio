@@ -315,7 +315,8 @@ Unidades del archivo: ángulos en grados, tiempos en segundos (como GSAP). El c�
 
 | Palanca | Valor | Qué controla |
 |---|---|---|
-| `cubo.piezas.cantidad.computadora` / `.celular` | 5 / 5 | Piezas por lado |
+| `cubo.piezas.cantidad.computadora` / `.celular` | 12 / 8 | Piezas por lado (1728 y 512). Tiene que dar exacto columnas × filas × capas de la pared |
+| `cubo.piezas.segmentosBisel.computadora` / `.celular` | 2 / 1 | Curvatura del bisel. 3 bajaba a 25 cuadros con 1728 piezas |
 | `cubo.piezas.bisel` | 0,14 | Bisel, fracción del lado de la pieza |
 | `cubo.piezas.tamano` | 0,78 | Tamaño de la pieza en su espacio. 1 = se tocan |
 | `cubo.material.metalness` | 0 | Metal de las piezas (0 = plástico) |
@@ -325,7 +326,7 @@ Unidades del archivo: ángulos en grados, tiempos en segundos (como GSAP). El c�
 | `cubo.material.color` | `#d5dedd` | Metal claro |
 | `cubo.nucleo.color` | `#36dcc0` | Acento en las piezas de adentro |
 | `cubo.nucleo.luz.color` | `#d138dc` | Color de la luz del centro |
-| `cubo.nucleo.luz.intensity` / `.intensityAbierto` | 95 / 95 | Luz del centro, armado y abierto |
+| `cubo.nucleo.luz.intensity` | 25 | Luz del centro con el cubo armado. En la pared manda `cubo.pared.luz` |
 | `cubo.respiracion.escalaMin` | 0,6 | Tamaño mínimo de cada pieza al respirar |
 | `cubo.respiracion.periodo` | 6,5 s | Ciclo de la onda desde el centro |
 | `cubo.respiracion.amplitudGlobal` | 0,06 | Cuánto se expande el cubo entero |
@@ -340,19 +341,25 @@ Unidades del archivo: ángulos en grados, tiempos en segundos (como GSAP). El c�
 | `cubo.recorrido.suavizado` | 1,4 s | Cuánto tarda el cubo en alcanzar al scroll, arrancando y frenando de a poco. Más = más suave |
 | `cubo.recorrido.ease` | `'power2.inOut'` | Curva de cada tramo (ease-in-out). `'sine.inOut'` más pareja |
 | `cubo.clic.duration` / `.ease` | 1,8 s / `'power2.inOut'` | Viaje hasta S02 al hacer clic en el cubo armado |
-| `cubo.recorrido.abre` / `.pasaje` / `.deja` | [0,85, 0,05] / [0,95, 0,05] / [0,1, 0,9] | Tramos en pantallas: se abre hacia S02, viaja a S03, la miniatura se va al salir de S03 |
+| `cubo.recorrido.enfoque` / `.deja` | [0,85, 0,05] / [0,1, 0,9] | Tramos en pantallas: el cubo se achica y se calma hacia S02; la pared viaja al lugar de S04 al salir de S03 |
 | `cubo.recorrido.contacto` | [0,8, 0,1] | Llegada a S05: el núcleo se enciende más |
 | `cubo.armado.capas` | 5 | Capas en que se arma el cubo en S04, una por paso |
 | `cubo.nucleo.luz.extraContacto` / `cubo.nebulosa.intensidadContacto` | 1,2 / 0,6 | Núcleo más encendido en S05 |
 | `cubo.respiracion.ritmoContacto` | 1,8 | Respiración con el cursor sobre el botón de S05 |
-| `cubo.enfoque.margen` | 64 px | Aire entre el texto de S02 y las piezas |
-| `cubo.enfoque.forma` | 4 | Forma del hueco: 2 elipse, más = rectángulo redondeado |
-| `cubo.enfoque.distanciaCamara` | 1 | Tamaño del cubo abierto en S02 (menos = más grande) |
+| `cubo.enfoque.escala` | 0,7 | Tamaño del cubo en S02 y S03. Vuelve a 1 al armarse en S04 |
+| `cubo.pared.columnas` / `.filas` | 32 × 18 / 16 × 8 | Pared de S03 en computadora y celular. Capas = piezas ÷ (columnas × filas): 3 y 4 |
+| `cubo.pared.largo` | 4,4 pantallas | Lo que dura S03 fija (`--pared-largo`) |
+| `cubo.pared.anchoMax.computadora` / `.celular` | 0,46 / 0,9 | Ancho máximo de la pared, en fracción de la ventana. Pegada a la derecha en computadora |
+| `cubo.pared.fases.aplanar` / `.girar` / `.cerrar` | [0,03, 0,36] / [0,3, 0,62] / [0,64, 0,84] | Fases según el avance de S03 fija |
+| `cubo.pared.aplanar.distancia` / `.azar` / `.tramo` / `.alcance` | 0,4 / 0,2 / 0,4 / 1,25 | Retardo de cada pieza al aplanarse: por distancia al centro, al azar, y lo que tarda |
+| `cubo.pared.aplanar.arco` / `.vuelta` | [0,6, 2] / 2,4 rad | Salto hacia la cámara y giro de costado en el viaje (sin movimiento reducido) |
+| `cubo.pared.girar.distancia` / `.azar` / `.tramo` / `.ancho` / `.alto` / `.alcance` | 0,6 / 0,12 / 0,28 / 1,6 / 0,9 / 1,85 | Giro que muestra la imagen, del centro hacia afuera en óvalo |
+| `cubo.pared.relleno` / `.separacionCapas` / `.achicarAtras` | [0,8, 1,04] / [1,05, 2,65] / 0,55 | Tamaño de cada pieza en su celda, distancia entre capas (abierta y cerrada) y achicado de las de atrás |
+| `cubo.pared.luz.detras` / `.intensidad` / `.intensidadCerrada` | 1,2 / 22 / 6 | Núcleo detrás de la pared, como contraluz |
+| `cubo.pared.imagen.brillo` / `.fiel` / `.techo` | 0,06 / 1 / 0,75 | Luz de la pieza sumada a la imagen, compensación del mapeo de tono y brillo máximo (más de 0,77 hace brillar los blancos con el bloom) |
+| `cubo.pared.video.desde` | 0,5 | Cuánto tiene que estar formada la pared para que corra V01 |
 | `cubo.cursor.radio` / `.profundidad` / `.firme` / `.cono` | 1,4 / 1,8 / 0,65 / 0,3 | Forma del cráter: ancho, hasta dónde llega, cuánto está abierto del todo y cuánto se angosta |
 | `cubo.cursor.empuje` / `.salida` / `.achicar` / `.giro` | 1 / 0,45 / 0,85 / 110° | Cuánto se corren a los costados y hacia la cámara, se achican y giran las piezas del cráter |
-| `cubo.apertura.miniatura.ocupacion` / `.radio` | 0,95 / 0,2 | Ancho de la miniatura de S03 dentro del lugar del cubo, y esquinas en fracción del alto |
-| `cubo.apertura.miniatura.sombra.opacidad` / `.difuminado` / `.bajada` | 0,6 / 0,22 / 0,04 | Sombra difusa detrás de la miniatura |
-| `cubo.apertura.miniatura.atenuar` / `cubo.apertura.margenMiniatura` | 0,6 / 0,7 | Cuánto baja la luz del núcleo con la miniatura a la vista, y aire entre ella y las piezas |
 | `cubo.orbita.radio` / `.velocidad` / `.variacion` / `.contrarias` | 1,6 / 0,9 rad/s / 0,6 / 0,35 | Giro alrededor del cursor: hasta dónde llega, qué tan rápido, cuánto varía entre piezas y cuántas giran al revés |
 | `cubo.orbita.caos` / `.oleaje` / `.giroPropio` / `.retorno` | 0,45 / 0,15 / 1,2 / 1,4 s | Inclinación del eje de cada pieza, vaivén hacia el eje, giro sobre sí mismas y cuánto tardan en desandar |
 | `cubo.carga.espera` / `.duracion` / `.contraer` | 0,25 s / 1,4 s / 0,22 | Mantener apretado: cuánto esperar, cuánto tarda en cargarse y cuánto se contrae |
@@ -374,21 +381,17 @@ Unidades del archivo: ángulos en grados, tiempos en segundos (como GSAP). El c�
 | `cubo.chispas.subida` / `.vaiven` / `.blanco` | 0,12 / 0,06 / 0,55 | Velocidad, balanceo y centro blanco de las chispas |
 | `escena.luz.principal.color` / `.position` | `#6c6156` / [2,5, 8, 6] | Luz principal, cálida apagada, arriba un poco a la derecha |
 | `escena.niebla.color` | `#121616` | Color al que se funde lo lejano |
-| `escena.post.bloom.intensity` / `.luminanceThreshold` / `.radius` | 0,2 / 1 / 0,4 | Resplandor de lo que brilla (solo computadora) |
+| `escena.post.bloom.intensity` / `.luminanceThreshold` / `.radius` | 0,12 / 1 / 0,4 | Resplandor de lo que brilla (solo computadora) |
 | `escena.post.vineta.offset` / `.darkness` | 1 / 1,3 | Bordes oscuros |
 | `escena.post.grano.opacity` | 0,18 | Grano de película; quieto, no cambia |
 | `escena.grilla.celda` / `.grosor` / `.opacidad` | 64 px / 1 px / 0,07 | Grilla del fondo |
 | `escena.grilla.radio` / `.borde` / `.seguimiento` | 280 px / 0,65 / 0,12 | Círculo alrededor del cursor y cuánto lo sigue |
 | `escena.grilla.fundido` / `.sobreCubo` | 0,5 s / 0,25 | Aparece o se va, y cuánto queda encima del cubo |
-| `cubo.nebulosa.intensidad` / `.intensidadTexto` / `.intensidadAbierta` | 0,35 / 0,3 / 0,9 | Brillo adentro: armado, en S02 y en S03 |
-| `cubo.nebulosa.tamano` / `.tamanoAbierto` | 4,2 / 7,5 | Tamaño de la nebulosa armado y abierto |
+| `cubo.nebulosa.intensidad` | 0,35 | Brillo adentro del cubo armado. En la pared se apaga |
+| `cubo.nebulosa.tamano` | 4,2 | Tamaño de la nebulosa |
 | `cubo.nebulosa.velocidad` / `.escalaRuido` / `.contraste` | 0,04 / 2,4 / 0,55 | Movimiento y forma de las nubes |
 | `cubo.material.clearcoat` / `.clearcoatRoughness` | 0,35 / 0,18 | Barniz encima del metal (solo computadora) |
 | `cubo.material.cepillado` / `.variacionTono` | 0,35 / 0,035 | Marcas de cepillado y diferencia de tono entre piezas |
-| `cubo.apertura.escalonado` | 0,4 | Desfase entre piezas. 0 = todas a la vez |
-| `cubo.apertura.distancia` | 1,75 – 2,5 | Cuánto se alejan las piezas exteriores |
-| `cubo.apertura.bordeTexto` / `.margenTexto` | 1,2 / 0,5 | Cómo se esconden las piezas que irían hacia el texto |
-| `cubo.apertura.miniatura.ancho` | 3,2 | Ancho de la miniatura A01/V01, en unidades |
 
 ### `escena`
 
@@ -402,7 +405,7 @@ Unidades del archivo: ángulos en grados, tiempos en segundos (como GSAP). El c�
 | `escena.luz.contraluz.intensity` | 1,2 | Contraluz frío que separa las aristas |
 | `escena.luz.entorno.environmentIntensity` | 0,7 | Reflejos del estudio |
 | `escena.luz.entorno.principal` / `.techo` / `.contraluz` / `.relleno` | 7 / 3 / 4 / 0,8 | Paneles de luz del estudio que se reflejan en el bisel |
-| `escena.sombra.mapSize.computadora` / `.celular` | 2048 / 1024 | Nitidez de la sombra |
+| `escena.sombra.mapSize.computadora` / `.celular` | 1024 / 1024 | Nitidez de la sombra |
 | `escena.camara.fov` | 35 | Lente |
 | `escena.render.toneMapping` / `.toneMappingExposure` | ACESFilmic / 1 | Color y exposición |
 | `escena.render.pixelRatioMax` | 1,5 | Tope de nitidez |
