@@ -315,21 +315,29 @@ Unidades del archivo: ángulos en grados, tiempos en segundos (como GSAP). El c�
 
 | Palanca | Valor | Qué controla |
 |---|---|---|
-| `cubo.piezas.cantidad.computadora` / `.celular` | 12 / 8 | Piezas por lado (1728 y 512). Tiene que dar exacto columnas × filas × capas de la pared |
-| `cubo.piezas.segmentosBisel.computadora` / `.celular` | 2 / 1 | Curvatura del bisel. 3 bajaba a 25 cuadros con 1728 piezas |
+| `cubo.piezas.cantidad.computadora` / `.celular` | 8 / 8 | Piezas por lado (512). La pared de S03 (columnas × filas) tiene que entrar en lado³ |
+| `cubo.piezas.segmentosBisel.computadora` / `.celular` | 2 / 1 | Curvatura del bisel. Más = más polígonos y reflejos más limpios |
 | `cubo.piezas.bisel` | 0,14 | Bisel, fracción del lado de la pieza |
-| `cubo.piezas.tamano` | 0,78 | Tamaño de la pieza en su espacio. 1 = se tocan |
-| `cubo.material.metalness` | 0 | Metal de las piezas (0 = plástico) |
-| `cubo.material.roughness` | 0,7 | Brillo de las piezas (mate) |
-| `cubo.material.envMapIntensity` | 1,2 | Reflejos del estudio en las piezas |
-| `cubo.material.ior` / `.iridescence` / `.anisotropy` | 1,65 / 0,3 / 0,6 | Reflejo, tornasolado y reflejo estirado (solo computadora) |
-| `cubo.material.color` | `#d5dedd` | Metal claro |
+| `cubo.piezas.tamano` | 0,97 | Tamaño de la pieza en su espacio. 1 = se tocan; 0,97 = solo se ve el corte |
+| `cubo.material.metalness` | 0,85 | Metal de las piezas (0 = plástico) |
+| `cubo.material.roughness` | 0,34 | Brillo de las piezas (0 = espejo) |
+| `cubo.material.envMapIntensity` | 3 | Reflejos del estudio en las piezas |
+| `cubo.material.ior` / `.iridescence` / `.anisotropy` | 1,65 / 0 / 0 | Reflejo, tornasolado y reflejo estirado (solo computadora). Sobre grafito, el tornasolado deja chispas rojas y el reflejo estirado, manchones blancos |
+| `cubo.material.color` | `#3b4245` | Grafito |
+| `cubo.material.filo.color` / `.fuerza` / `.ancho` | `#dfe8e6` / 0,55 / 0,985 | Filo claro en los biseles: color, cuánto se aclara y qué tan ancho |
+| `cubo.material.sombra.porCapa` / `.minima` | 0,22 / 0,35 | Oclusión entre piezas: cuánto oscurece cada capa hacia adentro y el piso |
+| `cubo.material.variacionRugosidad` | 0,3 | Diferencia de rugosidad entre piezas |
+| `cubo.material.rugosidadMinima` / `.tope` | 0,24 / 3 | Piso de la rugosidad y brillo máximo de cada píxel del cubo: sin ellos, el metal destella en puntos de colores |
 | `cubo.nucleo.color` | `#36dcc0` | Acento en las piezas de adentro |
 | `cubo.nucleo.luz.color` | `#d138dc` | Color de la luz del centro |
 | `cubo.nucleo.luz.intensity` | 25 | Luz del centro con el cubo armado. En la pared manda `cubo.pared.luz` |
-| `cubo.respiracion.escalaMin` | 0,6 | Tamaño mínimo de cada pieza al respirar |
+| `cubo.respiracion.relieve.amplitud` | 0,3 | Afuera: cuánto entra y sale cada pieza de su cara, en fracción de su lado |
+| `cubo.respiracion.relieve.periodo` | [3, 7] s | Ciclo de cada pieza, al azar entre los dos |
+| `cubo.respiracion.relieve.desorden` | 0,7 | Diferencia de amplitud entre piezas. 1 = algunas casi quietas |
+| `cubo.respiracion.escalaAdentro` | 0,8 | Adentro (S02 a S04): tamaño de las piezas, para dejar aire en el pasillo |
+| `cubo.respiracion.escalaMin` | 0,6 | Adentro: tamaño mínimo de cada pieza al respirar |
 | `cubo.respiracion.periodo` | 6,5 s | Ciclo de la onda desde el centro |
-| `cubo.respiracion.amplitudGlobal` | 0,06 | Cuánto se expande el cubo entero |
+| `cubo.respiracion.amplitudGlobal` | 0 | Cuánto se expande el cubo entero. Con las piezas casi pegadas, más de 0 las encima |
 | `cubo.respiracion.periodoGlobal` | 4,83 s | Ciclo del cubo entero |
 | `cubo.entrada.duration` / `.stagger` | 1,2 s / 0,6 s | Entrada de S01, del centro al borde |
 | `cubo.arrastre.inclinacionMax` | 63° | Tope de giro vertical |
@@ -367,17 +375,25 @@ Unidades del archivo: ángulos en grados, tiempos en segundos (como GSAP). El c�
 | `cubo.memoria.velocidad` / `.piezas` / `.distancia` / `.giro` / `.vuelta` | 0,06 / 0,3 / 0,45 / 35° / 4 s | Arrastre fuerte: qué cuenta como fuerte, cuántas piezas quedan corridas, cuánto y cuánto tardan en volver |
 | `cubo.estela.referencia` / `.atraso` / `.desorden` / `.separar` | 2,5 / 0,35 / 0,7 / 0,1 | Scroll rápido: velocidad que cuenta como máxima, cuánto se atrasan las piezas y cuánto se separan |
 | `cubo.arrastre.giroscopio.x` / `.y` / `.rango` / `.suavizado` | 14° / 9° / 25° / 0,08 | Celular: giro con el teléfono inclinado y cuánto hay que inclinarlo |
-| `escena.luz.cursor.intensity` / `.adelante` / `.distance` / `.decay` | 6 / 3 / 10 / 1,6 | Luz que sigue al cursor, delante del cubo |
+| `escena.luz.cursor.intensity` / `.adelante` / `.distance` / `.decay` | 3 / 3 / 10 / 1,6 | Luz que sigue al cursor, delante del cubo |
 | `escena.luz.cursor.seguimiento` / `.fundido` | 0,1 / 0,6 s | Qué tan pegada sigue al cursor y cuánto tarda en aparecer |
 | `escena.planos.proceso` / `.contacto` | elevación −0,1 / 0,01 · distancia 1 / 0,95 | Cámara de S04 (desde abajo) y S05 (de frente, más cerca) |
 | `ui.cursor.tamano` / `.tamanoEnlace` / `.tamanoArrastre` / `.tamanoVer` / `.seguimiento` | 10 / 40 / 24 / 76 px / 0,28 | Cursor propio en cada estado y qué tan pegado sigue |
+| `ui.cursor.esquinas.largo` / `.grosor` / `.margen` / `.apretado` | 10 / 1,5 / 8 / 2 px | Las 4 esquinas que enmarcan enlaces y botones: brazo, línea, aire alrededor y aire al apretar |
+| `ui.cursor.esquinas.atraccion` / `.seguimiento` / `.maximo` | 0,12 / 0,22 / 480 px | Cuánto se corre el marco hacia el puntero, qué tan rápido viajan las esquinas y el tamaño máximo que se enmarca |
 | `ui.transicion.duration` | 0,7 s | Paso del inicio a la página del proyecto |
+| `cubo.ventana.activa` | true | Cursor sobre el cubo: ventana cuadrada que se abre de a poco. false = vuelve el cráter (`cubo.cursor`) |
+| `cubo.ventana.radio` / `.orilla` / `.profundidad` / `.cono` | 0,7 / 0,2 / 1,3 / 0,35 | Medio lado de la ventana, marco que nunca se abre, hasta dónde llega y cuánto se angosta hacia adentro |
+| `cubo.ventana.duracion` / `.suave` / `.capas` / `.reinicio` | 1,8 s / 0,25 / 0,45 / 0,6 | Cuánto tarda en abrirse del todo, qué tan escalonado, cuánto pesa la profundidad en el orden y cuánto se cierra al mover el cursor |
+| `cubo.ventana.subida` / `.retorno` | 7 / 1,1 s | Qué tan rápido llega cada pieza cuando le toca y cuánto tarda en volver |
+| `cubo.ventana.borde` / `.salida` / `.achicar` | 0,12 / 0,12 / 0,55 | Cuánto pasan el borde las piezas corridas, cuánto suben hacia la cámara y cuánto se achican |
+| `cubo.orbita.activa` / `cubo.vibracion.conCursor` | false / false | Giro y temblor con el cursor. Apagados en la prueba de la ventana |
 | `cubo.cursor.margen` | 0,9 | Distancia al borde, en unidades, a la que el cráter empieza a abrirse |
 | `cubo.vibracion.alcance` / `.amplitud` / `.giro` | 3 / 0,03 / 4° | Temblor de las piezas al acercarse el cursor: desde dónde empieza, cuánto se corren y giran |
 | `cubo.vibracion.frecuencia` / `.lejos` / `.suavizado` | 11 / 0,35 / 0,08 | Temblores por segundo, cuánto tiemblan las del lado opuesto, qué tan rápido sube y baja |
 | `cubo.cursor.luz` | 1,6 | Cuánto se enciende el núcleo con el cursor encima |
 | `cubo.nebulosa.intensidadCursor` / `.blanco` | 2,6 / 0,6 | Brillo extra con el cursor y cuánto se aclara a blanco lo más brillante |
-| `cubo.chispas.cantidad` / `.tamano` / `.intensidad` | 300 / 0,09 / 3,5 | Puntos de luz adentro, visibles por el cráter |
+| `cubo.chispas.cantidad` / `.tamano` / `.intensidad` | 30 / 0,06 / 1,6 | Puntos de luz adentro, visibles por la ventana |
 | `cubo.chispas.subida` / `.vaiven` / `.blanco` | 0,12 / 0,06 / 0,55 | Velocidad, balanceo y centro blanco de las chispas |
 | `escena.luz.principal.color` / `.position` | `#6c6156` / [2,5, 8, 6] | Luz principal, cálida apagada, arriba un poco a la derecha |
 | `escena.niebla.color` | `#121616` | Color al que se funde lo lejano |
@@ -385,13 +401,14 @@ Unidades del archivo: ángulos en grados, tiempos en segundos (como GSAP). El c�
 | `escena.post.vineta.offset` / `.darkness` | 1 / 1,3 | Bordes oscuros |
 | `escena.post.grano.opacity` | 0,18 | Grano de película; quieto, no cambia |
 | `escena.grilla.celda` / `.grosor` / `.opacidad` | 64 px / 1 px / 0,07 | Grilla del fondo |
+| `escena.grilla.activa` | false | Grilla del fondo alrededor del cursor. Apagada en la prueba del cursor de esquinas |
 | `escena.grilla.radio` / `.borde` / `.seguimiento` | 280 px / 0,65 / 0,12 | Círculo alrededor del cursor y cuánto lo sigue |
 | `escena.grilla.fundido` / `.sobreCubo` | 0,5 s / 0,25 | Aparece o se va, y cuánto queda encima del cubo |
 | `cubo.nebulosa.intensidad` | 0,35 | Brillo adentro del cubo armado. En la pared se apaga |
 | `cubo.nebulosa.tamano` | 4,2 | Tamaño de la nebulosa |
 | `cubo.nebulosa.velocidad` / `.escalaRuido` / `.contraste` | 0,04 / 2,4 / 0,55 | Movimiento y forma de las nubes |
-| `cubo.material.clearcoat` / `.clearcoatRoughness` | 0,35 / 0,18 | Barniz encima del metal (solo computadora) |
-| `cubo.material.cepillado` / `.variacionTono` | 0,35 / 0,035 | Marcas de cepillado y diferencia de tono entre piezas |
+| `cubo.material.clearcoat` / `.clearcoatRoughness` | 0,35 / 0,32 | Barniz encima del metal (solo computadora) |
+| `cubo.material.cepillado` / `.variacionTono` | 1 / 0,07 | Marcas de cepillado y diferencia de tono entre piezas |
 
 ### `escena`
 
@@ -421,9 +438,13 @@ Unidades del archivo: ángulos en grados, tiempos en segundos (como GSAP). El c�
 | `ui.entrada.delay` | 0,4 s | `--ui-entrada-delay` | Espera antes de la primera línea |
 | `ui.entrada.stagger` | 0,067 s | `--ui-entrada-stagger` | Desfase entre líneas |
 | `ui.entrada.y` | 24 px | `--ui-entrada-y` | Recorrido de las entradas |
-| `ui.revelar.inicio` / `.fin` | `'top 80%'` / `'top 5%'` | — | Tramo de scroll en que entra el texto de S02 y S03 |
+| `ui.revelar.linea.desde` / `.recorrido` | `0.95` / `0.45` | 0–1 / 0,1–1 pantallas | Cada línea empieza a aparecer cuando su borde toca esa fracción de la pantalla y tarda ese scroll en verse entera. Van en orden, de arriba hacia abajo |
 | `ui.revelar.y` / `.solapamiento` | 24 px / 0,55 | — | Recorrido y cuánto se pisa una línea con la siguiente |
 | `ui.revelar.ease` / `.scrub` | `'power2.inOut'` / 0,6 s | — | Curva de cada línea y cuánto tarda en alcanzar al scroll |
 | `ui.revelar.pasos.inicio` / `.fin` | `'top top'` / `'bottom bottom'` | — | Pasos de S04: entran mientras la escena está fija. El cubo arma sus capas en el mismo tramo |
+| `ui.lectura.largo` | 2,6 pantallas | 2–4 | Lo que mide S02 (`--lectura-largo`). Más = el texto sube más lento |
+| `ui.lectura.fundido` | 0,3 | 0,1–0,45 | Fracción de la ventana de lectura que se funde arriba y abajo |
+| `ui.lectura.altoCelular` | 0,5 pantallas | 0,35–0,65 | Alto de la ventana del texto de S02 en el celular |
+| `ui.lectura.luz` | 0,12 | 0,05–0,3 | Lo que tarda en encenderse la franja de cada idea de S02 al llegar al centro, en fracción de la subida |
 | `ui.enlace.duration` | 0,25 s | `--ui-enlace` | Subrayado de los enlaces |
 | `ui.boton.flechaX` | 6 px | `--ui-boton-flecha-x` | Avance de la flecha del botón |

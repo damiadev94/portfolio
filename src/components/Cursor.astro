@@ -1,23 +1,27 @@
 ---
 /**
- * Cursor propio: un cuadrado como una pieza del cubo. La lógica está en lib/cursor.ts.
+ * Cursor propio: un cuadrado como una pieza del cubo, que se abre en 4 esquinas sobre lo que
+ * se puede tocar. La lógica está en lib/cursor.ts.
  * Solo con mouse y con movimiento; si no, queda el cursor del sistema y esto no se ve.
  */
 ---
 
 <div class="cursor-propio" data-cursor-propio aria-hidden="true">
-  <span class="cuadro"></span>
-  <span class="etiqueta">Ver</span>
+  <span class="pieza" data-pieza>
+    <span class="cuadro"></span>
+    <span class="etiqueta">Ver</span>
+  </span>
+  <span class="esquina arriba izquierda" data-esquina></span>
+  <span class="esquina arriba derecha" data-esquina></span>
+  <span class="esquina abajo izquierda" data-esquina></span>
+  <span class="esquina abajo derecha" data-esquina></span>
 </div>
 
 <style>
   .cursor-propio {
     position: fixed;
     z-index: 40;
-    top: 0;
-    left: 0;
-    width: 0;
-    height: 0;
+    inset: 0;
     pointer-events: none;
     opacity: 0;
     transition: opacity var(--ui-micro) var(--ui-curva);
@@ -25,6 +29,17 @@
 
   :global(html[data-cursor='propio']) .cursor-propio[data-visible='si'] {
     opacity: 1;
+  }
+
+  .pieza,
+  .esquina {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 0;
+    height: 0;
+    /* Se invierte sobre lo que tiene abajo: se lee sobre el texto claro y sobre el fondo oscuro. */
+    mix-blend-mode: difference;
   }
 
   /* El cuadrado mide lo que el estado más grande y se achica con scale: solo transform. */
@@ -39,44 +54,65 @@
 
   .cuadro {
     background: var(--texto);
-    /* Se invierte sobre lo que tiene abajo: se lee sobre el texto claro y sobre el fondo oscuro. */
-    mix-blend-mode: difference;
     transform: scale(var(--ui-cursor-normal));
     transition: transform var(--ui-enlace) var(--ui-curva);
   }
 
-  .cursor-propio[data-estado='enlace'] .cuadro {
-    transform: scale(var(--ui-cursor-enlace));
+  /* Fuera del estado normal la pieza se abre: el cuadrado se va y quedan las esquinas. */
+  .cursor-propio:not([data-estado='normal']) .cuadro {
+    transform: scale(0);
   }
 
-  .cursor-propio[data-estado='arrastre'] .cuadro {
-    transform: scale(var(--ui-cursor-arrastre));
-  }
-
-  .cursor-propio[data-estado='ver'] .cuadro {
-    mix-blend-mode: normal;
-    transform: scale(1);
-  }
-
-  .cursor-propio[data-apretado='si'] .cuadro {
+  .cursor-propio[data-apretado='si'][data-estado='normal'] .cuadro {
     transform: scale(calc(var(--ui-cursor-normal) * 0.7));
-  }
-
-  .cursor-propio[data-apretado='si'][data-estado='arrastre'] .cuadro {
-    transform: scale(calc(var(--ui-cursor-arrastre) * 0.7));
   }
 
   .etiqueta {
     display: grid;
     place-items: center;
     font: 500 var(--tamano-etiqueta) / 1 var(--fuente-texto);
-    color: var(--fondo);
+    color: var(--texto);
     opacity: 0;
     transition: opacity var(--ui-micro) var(--ui-curva);
   }
 
   .cursor-propio[data-estado='ver'] .etiqueta {
     opacity: 1;
+  }
+
+  /* Cada esquina es una L con el vértice en su punto: el JS solo la traslada. */
+  .esquina::before {
+    content: '';
+    position: absolute;
+    width: var(--ui-cursor-largo);
+    height: var(--ui-cursor-largo);
+    border: 0 solid var(--texto);
+    opacity: 0;
+    transition: opacity var(--ui-micro) var(--ui-curva);
+  }
+
+  .cursor-propio:not([data-estado='normal']) .esquina::before {
+    opacity: 1;
+  }
+
+  .arriba::before {
+    top: 0;
+    border-top-width: var(--ui-cursor-grosor);
+  }
+
+  .abajo::before {
+    bottom: 0;
+    border-bottom-width: var(--ui-cursor-grosor);
+  }
+
+  .izquierda::before {
+    left: 0;
+    border-left-width: var(--ui-cursor-grosor);
+  }
+
+  .derecha::before {
+    right: 0;
+    border-right-width: var(--ui-cursor-grosor);
   }
 
   /* El cursor del sistema se esconde solo mientras el propio está activo. */

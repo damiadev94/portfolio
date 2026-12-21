@@ -10,31 +10,46 @@
 export const cubo = {
   piezas: {
     cantidad: {
-      // Piezas por lado. El cubo se reparte exacto en la pared de S03: lado³ = columnas × filas × capas.
-      computadora: 12, // 12 = 1728 piezas = pared de 32 × 18 × 3
-      celular: 8, // 8 = 512 piezas = pared de 16 × 8 × 4
+      // Piezas por lado. La pared de S03 (pared.columnas × pared.filas) tiene que entrar en lado³.
+      computadora: 8, // 8 = 512 piezas · pared de 24 × 14 = 336
+      celular: 8, // 8 = 512 piezas · pared de 16 × 9 = 144
     },
     lado: 2.4, // 1–4 · unidades de escena entre las piezas de las puntas
-    tamano: 0.78, // 0,3–1 · fracción del espacio de cada pieza. 1 = se tocan
-    bisel: 0.14, // 0–0,5 · fracción del lado de la pieza
+    tamano: 0.97, // 0,3–1 · fracción del espacio de cada pieza. 1 = se tocan. 0,97 = solo se ve el corte
+    bisel: 0.02, // 0–0,5 · fracción del lado de la pieza
     segmentosBisel: {
-      computadora: 2, // 1–4 · curvatura del bisel. Más = más polígonos y reflejos más limpios. 3 bajaba a 25 cuadros con 1728 piezas
+      computadora: 2, // 1–4 · curvatura del bisel. Más = más polígonos y reflejos más limpios
       celular: 1, // 1–2
     },
   },
 
   material: {
-    color: '#d5dedd', // hex · metal claro de las piezas exteriores
-    metalness: 0, // 0–1 · 0 plástico, 1 metal
-    roughness: 0, // 0–1 · 0 espejo, 1 mate
+    // Grafito con filo claro: piezas oscuras de metal y biseles que agarran la luz.
+    color: '#3b4245', // hex · grafito de las piezas exteriores
+    metalness: 0.85, // 0–1 · 0 plástico, 1 metal
+    roughness: 0.34, // 0–1 · 0 espejo, 1 mate
     envMapIntensity: 3, // 0–3 · cuánto refleja el estudio
     clearcoat: 0.35, // 0–1 · capa de barniz encima del metal. Solo en computadora
-    clearcoatRoughness: 0.18, // 0–1 · brillo de esa capa
+    clearcoatRoughness: 0.32, // 0–1 · brillo de esa capa. Menos = reflejos chicos y muy fuertes
     ior: 1.65, // 1–2,33 · índice de refracción: cambia la fuerza del reflejo. Solo en computadora
-    iridescence: 0.3, // 0–1 · tornasolado tipo burbuja de jabón. Solo en computadora
-    anisotropy: 0.6, // 0–1 · reflejo estirado, como metal cepillado. Solo en computadora
+    iridescence: 0, // 0–1 · tornasolado tipo burbuja de jabón. Solo en computadora. Sobre grafito deja chispas rojas
+    anisotropy: 0, // 0–1 · reflejo estirado, como metal cepillado. Solo en computadora. Sobre grafito deja manchones blancos
     cepillado: 1, // 0–1 · marcas de metal cepillado en la rugosidad. 0 = liso
-    variacionTono: 0.035, // 0–0,15 · diferencia de luminosidad entre piezas. 0 = todas iguales
+    variacionTono: 0.07, // 0–0,15 · diferencia de luminosidad entre piezas. 0 = todas iguales
+    variacionRugosidad: 0.3, // 0–0,6 · fracción · diferencia de rugosidad entre piezas. 0 = todas iguales
+    tope: 3, // 1–10 · brillo máximo de cada píxel del cubo. Sin tope, el reflejo del metal destella en puntos de colores
+    rugosidadMinima: 0.24, // 0–0,5 · piso de la rugosidad. Menos = reflejos mínimos que destellan como partículas
+    filo: {
+      // Los biseles se aclaran: el borde de cada pieza se dibuja aunque la luz no le pegue.
+      color: '#dfe8e6', // hex
+      fuerza: 0.55, // 0–1 · 0 = sin filo, 1 = el bisel del color de arriba
+      ancho: 0.985, // 0,9–0,999 · desde qué inclinación cuenta como bisel. Más = filo más ancho
+    },
+    sombra: {
+      // Oclusión entre piezas: cada capa hacia adentro un poco más oscura. Se calcula una vez.
+      porCapa: 0.22, // 0–0,5 · cuánto oscurece cada capa debajo de la superficie
+      minima: 0.35, // 0–1 · el piso: las del centro no bajan de esto
+    },
   },
 
   nucleo: {
@@ -51,12 +66,20 @@ export const cubo = {
   },
 
   respiracion: {
-    escalaMin: 0.6, // 0–1 · tamaño mínimo de cada pieza (1 = sin respiración)
-    periodo: 6.5, // 1–10 s · ciclo de la onda que sale del centro
+    relieve: {
+      // Afuera del cubo: cada pieza entra y sale de su cara al azar, sin cambiar de tamaño.
+      amplitud: 0.3, // 0–0,8 · fracción del lado de la pieza · cuánto sale (y entra) como máximo
+      periodo: [3, 7], // 1–12 s · ciclo de cada pieza, al azar entre estos dos
+      desorden: 0.7, // 0–1 · diferencia de amplitud entre piezas. 0 = todas igual, 1 = algunas casi quietas
+    },
+    // Adentro (S02 a S04): las piezas se achican y respiran con una onda que sale del centro.
+    escalaAdentro: 0.8, // 0,5–1 · tamaño de las piezas adentro. 0,8 deja el aire de antes
+    escalaMin: 0.6, // 0–1 · adentro · tamaño mínimo de cada pieza (1 = sin respiración)
+    periodo: 6.5, // 1–10 s · adentro · ciclo de la onda que sale del centro
     retrasoPorDistancia: 3.2, // 0–6 · rad por unidad · cuánto se atrasa la onda hacia afuera
     desfaseAzar: 0.6, // 0–2 · rad · desorden entre piezas. 0 = mecánico
     escalaInterior: 0.85, // 0,5–1 · las piezas de adentro son un poco más chicas
-    amplitudGlobal: 0.06, // 0–0,2 · fracción · cuánto se expande el cubo entero
+    amplitudGlobal: 0, // 0–0,2 · fracción · cuánto se expande el cubo entero. Con las piezas casi pegadas, más de 0 las encima
     periodoGlobal: 4.83, // 2–10 s · ciclo del cubo entero
     ritmoEnfoque: 0.5, // 0,2–1 · velocidad de la respiración en S02. 0,5 = la mitad de rápido
     ritmoContacto: 1.8, // 1–3 · con el cursor sobre el botón de S05. 2 = el doble de rápido
@@ -106,6 +129,26 @@ export const cubo = {
     suavizado: 0.09, // 0,01–1 · por cuadro · 1 = sigue al cursor sin retardo
   },
 
+  ventana: {
+    // Cursor sobre el cubo armado: las piezas se deslizan en línea recta hacia los bordes y abren
+    // una ventana cuadrada alineada con la grilla. Se abre de a poco: primero el centro y la capa
+    // de afuera, después los anillos de alrededor y las capas de adentro. No hay en el celular ni quieto.
+    activa: true, // false = vuelve el cráter de antes (cubo.cursor)
+    radio: 0.7, // 0,3–1,1 · unidades · medio lado de la ventana en la superficie. La cara mide 2,4
+    orilla: 0.2, // 0–0,5 · unidades · marco que queda siempre cerrado: la ventana no corta las aristas
+    profundidad: 1.3, // 0,3–2,5 · unidades desde la superficie · hasta dónde llega. 1,2 ≈ el centro
+    cono: 0.35, // 0–1 · cuánto se angosta hacia adentro
+    duracion: 1.8, // 0,3–4 s · de cerrada a abierta del todo con el cursor quieto encima
+    suave: 0.25, // 0,05–1 · cuánto se superponen los turnos. Más = menos escalonado
+    capas: 0.45, // 0–1 · cuánto pesa la profundidad en el turno. 0 = solo del centro hacia el borde
+    reinicio: 0.6, // 0–3 · por unidad que se mueve el cursor · cuánto se achica la ventana al moverlo
+    subida: 7, // 1–20 · qué tan rápido llega cada pieza a su lugar cuando le toca
+    retorno: 1.1, // 0,3–4 s · cuánto tarda cada pieza en volver al irse el cursor
+    borde: 0.12, // 0–0,6 · unidades · cuánto pasan las piezas el borde de la ventana
+    salida: 0.12, // 0–0,6 · unidades · cuánto suben hacia la cámara para pasar sobre el borde
+    achicar: 0.55, // 0–1 · cuánto se achican las piezas corridas
+  },
+
   orbita: {
     // Las piezas cerca del puntero giran a su alrededor, cada una a su ritmo y con su eje.
     // Empieza con el cursor cerca (vibracion.alcance) y al irse desandan el giro. No hay quieto ni en el celular.
@@ -117,6 +160,7 @@ export const cubo = {
     oleaje: 0.5, // 0–0,5 · fracción · cuánto se acercan y alejan del eje mientras giran
     giroPropio: 1.2, // 0–3 · cuánto giran sobre sí mismas, en vueltas por vuelta alrededor
     retorno: 1.4, // 0,3–4 s · cuánto tardan en desandar el giro al irse el cursor
+    activa: false, // true = giran · apagada en la prueba de la ventana
   },
 
   carga: {
@@ -156,17 +200,18 @@ export const cubo = {
     frecuencia: 11, // 2–20 · temblores por segundo
     lejos: 0.35, // 0–1 · cuánto tiemblan las piezas del lado opuesto al cursor. 1 = todas igual
     suavizado: 0.08, // 0,01–1 · por cuadro · qué tan rápido sube y baja el temblor
+    conCursor: false, // true = tiemblan con el cursor cerca · apagado en la prueba de la ventana. El de la carga sigue
   },
 
   chispas: {
     // Puntos de luz que flotan y suben adentro del cubo. Se ven por el cráter del cursor.
-    cantidad: 300, // 0–800 · solo en computadora con mouse
-    radio: 1.05, // 0,3–1,5 · unidades · esfera donde flotan
-    tamano: 0.09, // 0,01–0,2 · unidades
+    cantidad: 30, // 0–800 · solo en computadora con mouse
+    radio: 0.3, // 0,3–1,5 · unidades · esfera donde flotan
+    tamano: 0.06, // 0,01–0,2 · unidades
     subida: 0.12, // 0–0,5 · unidades por segundo
     vaiven: 0.06, // 0–0,3 · unidades · balanceo de costado
     blanco: 0.55, // 0–1 · cuánto blanco en el centro de cada punto. El resto es acento
-    intensidad: 3.5, // 0–5 · brillo con el cursor encima. Sin cursor, apagadas
+    intensidad: 1.6, // 0–5 · brillo con el cursor encima. Sin cursor, apagadas
   },
 
   nebulosa: {
@@ -206,7 +251,7 @@ export const cubo = {
     columnas: { computadora: 24, celular: 16 }, // entero · columnas × filas piezas. 16:9 o cerca: la imagen se recorta, no se deforma
     filas: { computadora: 14, celular: 9 }, // entero
     largo: 4.4, // 2–6 pantallas · lo que dura S03 fija. Más = la pared se arma más lenta
-    distancia: 2.7, // 1,5–5 unidades · delante de la cámara del núcleo
+    distancia: 1.5, // 1,5–5 unidades · delante de la cámara del núcleo
     ancho: { computadora: 1.6, celular: 1.5 }, // unidades · ancho de la pared. Tiene que entrar en el pasillo
     // Unidades a la derecha y arriba del eje del pasillo. En computadora a la derecha del texto; en el celular, arriba.
     centro: { computadora: [0.55, 0.05], celular: [0, 0.3] },
@@ -413,7 +458,7 @@ export const escena = {
     cursor: {
       // Luz que sigue al cursor: los reflejos corren por los biseles. Solo con mouse.
       color: '#fff4e8', // hex
-      intensity: 6, // 0–30
+      intensity: 3, // 0–30 · sobre el grafito, más deja un manchón blanco
       adelante: 3, // 0–8 · unidades · distancia delante del centro del cubo, hacia la cámara
       distance: 10, // 0–20 · unidades · alcance
       decay: 1.6, // 0–2
@@ -490,12 +535,13 @@ export const escena = {
       darkness: 1.3, // 0–2 · cuánto oscurece los bordes
     },
     grano: {
-      opacity: 0.18, // 0–0,3 · textura de película. Quieto, no cambia
+      opacity: 0.1, // 0–0,3 · textura de película. Quieto, no cambia
     },
   },
 
   grilla: {
     // Grilla blanca en el fondo, revelada en un círculo alrededor del cursor. Solo con mouse.
+    activa: false, // true = se ve · apagada en la prueba del cursor de esquinas
     celda: 64, // 16–160 px · lado de cada cuadrado
     grosor: 1, // 0,5–3 px · ancho de las líneas
     opacidad: 0.07, // 0–0,3 · en el centro del círculo
@@ -523,8 +569,11 @@ export const ui = {
   revelar: {
     // Texto de S02 a S05: cada línea visible aparece en orden con el scroll y se va en el mismo
     // orden al dejar la escena (va y vuelve con él). Las reglas son de ScrollTrigger, sobre la escena.
-    inicio: 'top 80%', // el borde de arriba de la escena toca el 80 % de la pantalla: empieza la línea 1
-    fin: 'top 5%', // la escena está por quedar fija: ya se ve todo
+    linea: {
+      // Entrada: cada línea aparece mientras sube por la pantalla, en orden (la de más arriba primero).
+      desde: 0.95, // 0–1 · fracción de la pantalla donde está su borde de arriba al empezar a aparecer
+      recorrido: 0.45, // 0,1–1 pantallas de scroll · lo que tarda cada línea en aparecer del todo
+    },
     salida: {
       // Las escenas fijas (S02, S03 y S04) se vacían antes de soltarse. S05, la última, no.
       inicio: 'bottom 175%', // falta tres cuartos de pantalla para que la escena se suelte
@@ -540,6 +589,14 @@ export const ui = {
     ease: 'power2.inOut', // curva GSAP de cada línea
     scrub: true, // true = pegado al scroll · 0–2 s = cuánto tarda en alcanzarlo
   },
+  lectura: {
+    // S02: el texto sube con el scroll dentro de una ventana fija; la línea que se lee pasa por el
+    // centro y el texto se funde arriba y abajo. Sube desde que la escena queda fija hasta ui.revelar.salida.inicio.
+    largo: 2.6, // 2–4 pantallas · lo que mide S02. Más = el texto sube más lento
+    fundido: 0.3, // 0,1–0,45 · fracción de la ventana que se funde arriba y abajo
+    altoCelular: 0.5, // 0,35–0,65 pantallas · alto de la ventana del texto en el celular (el cubo va arriba)
+    luz: 0.12, // 0,05–0,3 · fracción de la subida que tarda en encenderse la franja de cada idea al llegar al centro
+  },
   cursor: {
     // Cursor propio: un cuadrado como una pieza. Solo con mouse y con movimiento.
     tamano: 10, // 4–20 px · normal
@@ -547,6 +604,16 @@ export const ui = {
     tamanoArrastre: 24, // 10–60 px · sobre el cubo, que se arrastra
     tamanoVer: 76, // 40–140 px · sobre la miniatura de S03, con la palabra "Ver"
     seguimiento: 0.28, // 0,05–1 · por cuadro · 1 = pegado al puntero
+    esquinas: {
+      // Sobre un enlace o botón, el cuadrado se abre en 4 esquinas que lo enmarcan.
+      largo: 10, // 4–24 px · largo de cada brazo
+      grosor: 1.5, // 1–3 px
+      margen: 8, // 0–24 px · aire entre el elemento y las esquinas
+      apretado: 2, // 0–24 px · margen mientras se aprieta el botón del mouse
+      atraccion: 0.12, // 0–0,4 · cuánto se corre el marco hacia el puntero
+      seguimiento: 0.22, // 0,05–1 · por cuadro · 1 = saltan sin viajar
+      maximo: 480, // 100–1000 px · un elemento más ancho o más alto no se enmarca
+    },
   },
   transicion: {
     // Paso del inicio a la página del proyecto: la miniatura crece hasta ser la página.
@@ -582,8 +649,13 @@ export const variablesCss = [
   `--ui-cursor-normal: ${ui.cursor.tamano / ui.cursor.tamanoVer}`,
   `--ui-cursor-enlace: ${ui.cursor.tamanoEnlace / ui.cursor.tamanoVer}`,
   `--ui-cursor-arrastre: ${ui.cursor.tamanoArrastre / ui.cursor.tamanoVer}`,
+  `--ui-cursor-largo: ${ui.cursor.esquinas.largo}px`,
+  `--ui-cursor-grosor: ${ui.cursor.esquinas.grosor}px`,
   `--ui-transicion: ${segundosCss(ui.transicion.duration)}`,
   `--pared-largo: ${cubo.pared.largo * 100}vh`,
+  `--lectura-largo: ${ui.lectura.largo * 100}vh`,
+  `--lectura-fundido: ${ui.lectura.fundido * 100}%`,
+  `--lectura-alto-celular: ${ui.lectura.altoCelular * 100}svh`,
 ].join('; ');
 
 /** Curva de interfaz como trazado SVG, el formato de CustomEase. */

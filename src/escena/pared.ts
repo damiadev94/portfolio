@@ -166,6 +166,11 @@ export interface UniformesPared {
   uGlow: { value: Color };
   uNeutro: { value: number };
   uMetal: { value: Color };
+  uFilo: { value: Color };
+  uFiloFuerza: { value: number };
+  uFiloAncho: { value: number };
+  uRugosidadMinima: { value: number };
+  uTopeBrillo: { value: number };
   uImagen: { value: Texture };
   uMezcla: { value: number };
   uCierre: { value: number };
@@ -186,6 +191,11 @@ export function crearUniformesPared(imagen: { value: Texture }, lado: number, lu
     uGlow: { value: new Color(nucleo.color).multiplyScalar(viaje.luces.intensidad) },
     uNeutro: { value: 0 },
     uMetal: { value: new Color(material.color) },
+    uFilo: { value: new Color(material.filo.color) },
+    uFiloFuerza: { value: material.filo.fuerza },
+    uFiloAncho: { value: material.filo.ancho },
+    uRugosidadMinima: { value: material.rugosidadMinima },
+    uTopeBrillo: { value: material.tope },
     uImagen: imagen,
     uMezcla: { value: 0 },
     uCierre: { value: 0 },
@@ -215,8 +225,12 @@ export function prepararShader(material: MeshStandardMaterial, uniformes: Unifor
       /* glsl */ `
       attribute vec3 aImg;
       attribute float aGlow;
+      attribute vec2 aAcabado;
       varying float vGlow;
+      varying vec2 vAcabado;
+      varying float vBisel;
       uniform float uLado;
+      uniform float uFiloAncho;
       uniform float uCierre;
       varying vec3 vImg;
       varying vec2 vLoc;
@@ -227,6 +241,10 @@ export function prepararShader(material: MeshStandardMaterial, uniformes: Unifor
         /* glsl */ `#include <begin_vertex>
         vImg = aImg;
         vGlow = aGlow;
+        vAcabado = aAcabado;
+        // Bisel: donde la normal no apunta derecho a un eje.
+        vec3 normalAbs = abs(normal);
+        vBisel = 1.0 - smoothstep(uFiloAncho, 1.0, max(max(normalAbs.x, normalAbs.y), normalAbs.z));
         vLoc = position.xy / uLado + 0.5;
         // Al cerrarse, la imagen también cubre el bisel: no quedan rendijas.
         vCara = smoothstep(mix(0.55, -0.3, uCierre), mix(0.95, 0.35, uCierre), normal.z) * aImg.z;
@@ -238,7 +256,13 @@ export function prepararShader(material: MeshStandardMaterial, uniformes: Unifor
       uniform vec3 uGlow;
       uniform float uNeutro;
       uniform vec3 uMetal;
+      uniform vec3 uFilo;
+      uniform float uFiloFuerza;
+      uniform float uRugosidadMinima;
+      uniform float uTopeBrillo;
       varying float vGlow;
+      varying vec2 vAcabado;
+      varying float vBisel;
       uniform float uMezcla;
       uniform vec2 uCelda;
       uniform vec4 uRecorte;
@@ -270,6 +294,16 @@ export function prepararShader(material: MeshStandardMaterial, uniformes: Unifor
           '#include <color_fragment>',
           /* glsl */ `#include <color_fragment>
           diffuseColor.rgb = mix(diffuseColor.rgb, uMetal, uNeutro);
+          // Las piezas de la pared quedan limpias: sin sombra ni filo sobre la imagen.
+          float limpia = vImg.z * uMezcla;
+          diffuseColor.rgb *= mix(vAcabado.x, 1.0, limpia);
+          diffuseColor.rgb = mix(diffuseColor.rgb, uFilo, vBisel * uFiloFuerza * (1.0 - limpia));
+          `,
+        )
+        .replace(
+          '#include <roughnessmap_fragment>',
+          /* glsl */ `#include <roughnessmap_fragment>
+          roughnessFactor = clamp(roughnessFactor * vAcabado.y, uRugosidadMinima, 1.0);
           `,
         )
         .replace(
@@ -281,6 +315,11 @@ export function prepararShader(material: MeshStandardMaterial, uniformes: Unifor
         .replace(
         '#include <fog_fragment>',
         /* glsl */ `#include <fog_fragment>
+        // El reflejo del metal a veces da valores enormes o inválidos en un canal: el bloom los
+        // vuelve puntos de colores. Se descartan y se pone un techo.
+        vec3 sinDestellos = gl_FragColor.rgb;
+        if (any(isnan(sinDestellos)) || any(isinf(sinDestellos))) sinDestellos = vec3(0.0);
+        gl_FragColor.rgb = min(sinDestellos, vec3(uTopeBrillo));
         float conImagen = vCara * uMezcla;
         if (conImagen > 0.0) {
           vec2 uvImagen = uRecorte.xy + (vImg.xy + clamp(vLoc, 0.0, 1.0) * uCelda) * uRecorte.zw;

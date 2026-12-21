@@ -200,9 +200,11 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
     escena.agregarEnCubo(cuboMalla.grupo);
     escena.agregarEnCubo(nebulosa.grupo);
     if (conCursor) {
-      grilla = new Grilla();
+      if (controlesEscena.grilla.activa) {
+        grilla = new Grilla();
+        escena.agregar(grilla.malla);
+      }
       chispas = new Chispas();
-      escena.agregar(grilla.malla);
       escena.agregarEnCubo(chispas.puntos);
     }
   } catch (error) {
@@ -580,11 +582,11 @@ export function iniciarCubo(opciones: OpcionesInicio): CuboInicio | null {
     estadoCubo.pasillo = fasesCamara.pasillo;
     estadoCubo.fundido = fundido;
     estadoCubo.fuerzaCursor = fuerzaCursor;
-    estadoCubo.cercania = cercania + suavizar(carga) * controlesCarga.temblor;
+    estadoCubo.cercania = (vibracion.conCursor ? cercania : 0) + suavizar(carga) * controlesCarga.temblor;
     estadoCubo.pulso = pulso;
     estadoCubo.memoria = memoria;
     estadoCubo.orbita = orbita;
-    estadoCubo.fuerzaOrbita = cercania;
+    estadoCubo.fuerzaOrbita = controlesOrbita.activa ? cercania : 0;
     estadoCubo.estela = quieto ? 0 : limitar(recorrido.velocidad / controlesEstela.referencia, -1, 1) * libre;
     cuboMalla.actualizar(estadoCubo);
     const fases = cuboMalla.fasesPared;
